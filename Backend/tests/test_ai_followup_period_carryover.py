@@ -167,3 +167,38 @@ def test_team_follow_up_without_a_metric_does_not_ask_for_a_metric(monkeypatch):
         assert "missing required metric" not in _text(r2), r2.headline
     finally:
         db.close()
+
+
+@pytest.mark.parametrize("planner_tool,planner_args", [
+    ("get_agent_spotlight_and_trend", {"team": "Marketing", "position": "Graphic Designer", "kpi": "marketing:overall_score", "ranking_direction": "best"}),
+    ("query_rankings", {"entity": "employee", "sort_order": "desc", "limit": 5, "team": "Marketing", "period": "2026-09"}),
+])
+@pytest.mark.parametrize("follow_up", ["and last month?", "what about the month before?", "and August?"])
+def test_team_score_follow_up_stays_a_team_score(monkeypatch, planner_tool, planner_args, follow_up):
+    """Live probe: after a team score turn the planner switched to an employee spotlight or ranking."""
+    import json
+
+    from services.ai.provider_engine import ProviderResponse
+
+    monkeypatch.setenv("PMS_AI_MODEL_LED_PILOT_ENABLED", "true")
+
+    class DriftPlanner:
+        def generate(self, req):
+            return ProviderResponse(
+                content=json.dumps({"response_type": "tool_call", "tool_name": planner_tool, "tool_arguments": planner_args}),
+                provider="mock", model="mock-v1", latency_ms=1.0, outcome="success",
+            )
+
+    monkeypatch.setattr("services.ai.provider_engine.get_unified_provider_engine", lambda: DriftPlanner())
+    _patch_records(monkeypatch, _multi_department_records())
+    ai_evidence_cache.clear()
+    db = _in_memory_db()
+    try:
+        orch = PmsAiOrchestrator(db, {"role": "Admin", "user_id": "shape-1", "has_unrestricted_team_access": True})
+        r1 = orch.run_chat_turn(AiChatRequest(prompt="how did Marketing do in October 2026", session_state=SessionFilterContext(), provider_override="deterministic"))
+        r2 = orch.run_chat_turn(AiChatRequest(prompt=follow_up, session_state=r1.resolved_session_state, history=[]))
+        names = [str(getattr(c, "tool_name", None) or getattr(c, "name", "")) for c in (r2.tool_calls or [])]
+        assert names and not any(n in {"get_agent_spotlight_and_trend", "query_rankings"} for n in names), (names, r2.headline)
+        assert "marketing" in _text(r2), r2.headline
+    finally:
+        db.close()

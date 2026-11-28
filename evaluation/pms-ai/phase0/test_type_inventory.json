@@ -10,7 +10,7 @@
     "browser"
   ],
   "file_count": 84,
-  "case_count": 965,
+  "case_count": 966,
   "files_by_label": {
     "synthetic": 28,
     "mocked": 53,
@@ -287,7 +287,7 @@
       "labels": [
         "mocked"
       ],
-      "cases": 9,
+      "cases": 10,
       "evidence_status": "partial",
       "note": ""
     },

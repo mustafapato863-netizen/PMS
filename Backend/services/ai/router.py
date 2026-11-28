@@ -5012,6 +5012,43 @@ class HybridQueryRouter:
                                 "tool_name": str(model_output.get("tool_name") or "").strip(),
                                 "tool_arguments": clean_args,
                             }]
+                        if (
+                            prior_eff is not None
+                            and prior_eff.team
+                            and (not explicit_team or explicit_team == prior_eff.team)
+                            and not prior_eff.single_person
+                            and not prior_eff.last_subject_employee_id
+                            and (
+                                prior_eff.intent == "current_value"
+                                or (
+                                    prior_eff.ranking_winner is not None
+                                    and prior_eff.ranking_winner.entity == "team"
+                                    and len(prior_eff.ranking_results or []) <= 1
+                                )
+                            )
+                            and not re.search(
+                                r"\b(?:who|employees?|agents?|people|person|top|best|worst|bottom|rank(?:ed|ing)?|"
+                                r"lowest|highest|trend|history|compare|vs|versus)\b",
+                                lower,
+                            )
+                            and parsed_calls[0]["tool_name"] in {"get_agent_spotlight_and_trend", "query_rankings", "get_employee_history", "read_employee_history"}
+                        ):
+                            # "and last month?" after a team score stays a team score; the planner drifted to people.
+                            _keep_period = (
+                                (relative_month_step or explicit_periods)[-1:]
+                                if (relative_month_step or has_explicit_month)
+                                else list(prior_eff.periods[-1:])
+                            )
+                            parsed_calls = [{
+                                "tool_name": "get_kpi_diagnosis",
+                                "tool_arguments": {
+                                    "team": prior_eff.team,
+                                    "metric_id": "overall_score",
+                                    **({"period": _keep_period[0]} if _keep_period else {}),
+                                    "performance_level": "Employee",
+                                    "score_measure": prior_eff.score_measure or "official",
+                                },
+                            }]
                         for call in parsed_calls:
                             call_args = call["tool_arguments"]
                             if "metric_id" not in call_args:
