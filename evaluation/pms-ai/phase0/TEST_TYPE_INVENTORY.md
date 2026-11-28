@@ -8,12 +8,12 @@ verified is not used. source-parity here is partial because the reviewer has not
 
 ## Counts
 
-Test files: 85. Test functions or `it` blocks: 968.
+Test files: 86. Test functions or `it` blocks: 971.
 A file can carry more than one label, so the label counts can add up to more than the file count.
 
 | Label | Files | Evidence status of what the label proves |
 | --- | ---: | --- |
-| `synthetic` | 28 | not applicable |
+| `synthetic` | 29 | not applicable |
 | `mocked` | 54 | partial |
 | `live-model` | 5 | blocked |
 | `source-parity` | 2 | partial |
@@ -92,6 +92,7 @@ A file can carry more than one label, so the label counts can add up to more tha
 | `Backend/tests/test_ai_source_parity_matrix.py` | test | `synthetic` | 32 | not applicable |
 | `Backend/tests/test_ai_synthesis_and_routing_unified.py` | test | `mocked` | 7 | partial |
 | `Backend/tests/test_ai_team_compare_plain.py` | test | `synthetic` | 4 | not applicable |
+| `Backend/tests/test_ai_training_gen_v9.py` | test | `synthetic` | 3 | not applicable |
 | `Backend/tests/test_ai_workspace.py` | test | `mocked` | 41 | partial |
 | `Backend/tests/test_evaluation_outbound_productivity_golden.py` | test | `source-parity` | 9 | partial |
 | `Backend/tests/test_evaluation_provenance.py` | test | `synthetic` | 7 | not applicable |
