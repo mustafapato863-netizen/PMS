@@ -38,6 +38,7 @@ from models.report_schemas import MONTHS
 from services.ai.catalog import (
     ai_evidence_cache,
     check_scope_data_availability,
+    describe_period_coverage,
     evaluation_cache_identity,
     function_for_team,
     get_ai_catalog,
@@ -2838,6 +2839,8 @@ class PmsAiOrchestrator:
                 else None
             )
             missing_outcome: Any = "unavailable_data"
+            missing_bullets: list[str] = []
+            missing_followups: list[str] = []
             if tool_name == "query_rankings" and tool_result.digest.get("unavailable_reason"):
                 missing_headline = str(tool_result.digest["unavailable_reason"])
             elif ucm and not tool_result.typed_evidence:
@@ -2865,6 +2868,26 @@ class PmsAiOrchestrator:
             else:
                 branch_clause = f" in {str(branch).capitalize()}" if branch and str(branch).casefold() != "all" else ""
                 missing_headline = f"No published PMS evaluation records exist for {emp_name or missing_scope_name}{branch_clause} in {month_str} {year_int}."
+                if not emp_name and not emp_id and missing_context.team:
+                    try:
+                        _cov = describe_period_coverage(
+                            check_scope_data_availability(
+                                registry.ctx.get_scoped_records(),
+                                country=current_region,
+                                function=missing_context.function,
+                                team=missing_context.team,
+                            )["available_periods"],
+                            month_str,
+                            year_int,
+                        )
+                    except Exception:
+                        _cov = None
+                    if _cov:
+                        missing_bullets = [
+                            f"Months with published data for {missing_scope_name}: {_cov['published']}.",
+                            f"The nearest month with data is {_cov['nearest']}.",
+                        ]
+                        missing_followups = [f"What is the {missing_scope_name} score in {_cov['nearest']}?"]
             missing_response = AiChatResponsePayload(
                 trace_id="",
                 conversation_id=active_conversation_id,
@@ -2873,12 +2896,12 @@ class PmsAiOrchestrator:
                 outcome=missing_outcome,
                 answer_detail=effective_detail,  # type: ignore[arg-type]
                 headline=missing_headline,
-                narrative_bullets=[],
+                narrative_bullets=missing_bullets,
                 visual_cards=[],
                 citations=[],
                 deep_links=[],
                 primary_source_link=None,
-                suggested_followups=[],
+                suggested_followups=missing_followups,
                 resolved_session_state=missing_state,
                 scope_banner=missing_scope_banner,
                 clarification=None,
