@@ -9,10 +9,10 @@
     "source-parity",
     "browser"
   ],
-  "file_count": 85,
-  "case_count": 968,
+  "file_count": 86,
+  "case_count": 971,
   "files_by_label": {
-    "synthetic": 28,
+    "synthetic": 29,
     "mocked": 54,
     "live-model": 5,
     "source-parity": 2,
@@ -708,6 +708,16 @@
         "synthetic"
       ],
       "cases": 4,
+      "evidence_status": "not applicable",
+      "note": ""
+    },
+    {
+      "path": "Backend/tests/test_ai_training_gen_v9.py",
+      "kind": "test",
+      "labels": [
+        "synthetic"
+      ],
+      "cases": 3,
       "evidence_status": "not applicable",
       "note": ""
     },
