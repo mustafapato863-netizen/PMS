@@ -8,13 +8,13 @@ verified is not used. source-parity here is partial because the reviewer has not
 
 ## Counts
 
-Test files: 84. Test functions or `it` blocks: 966.
+Test files: 85. Test functions or `it` blocks: 968.
 A file can carry more than one label, so the label counts can add up to more than the file count.
 
 | Label | Files | Evidence status of what the label proves |
 | --- | ---: | --- |
 | `synthetic` | 28 | not applicable |
-| `mocked` | 53 | partial |
+| `mocked` | 54 | partial |
 | `live-model` | 5 | blocked |
 | `source-parity` | 2 | partial |
 | `browser` | 0 | not applicable |
@@ -59,6 +59,7 @@ A file can carry more than one label, so the label counts can add up to more tha
 | `Backend/tests/test_ai_model_led_phases2_3.py` | test | `mocked` | 14 | partial |
 | `Backend/tests/test_ai_model_led_phases4_5.py` | test | `mocked` | 2 | partial |
 | `Backend/tests/test_ai_official_scoring_parity.py` | test | `mocked` | 5 | partial |
+| `Backend/tests/test_ai_period_coverage_facts.py` | test | `mocked` | 2 | partial |
 | `Backend/tests/test_ai_person_name_routing.py` | test | `synthetic` | 4 | not applicable |
 | `Backend/tests/test_ai_phase1_runtime.py` | test | `mocked` | 6 | partial |
 | `Backend/tests/test_ai_phase2_reconciliation.py` | test | `synthetic` | 21 | not applicable |

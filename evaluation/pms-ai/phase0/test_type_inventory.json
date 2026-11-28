@@ -9,11 +9,11 @@
     "source-parity",
     "browser"
   ],
-  "file_count": 84,
-  "case_count": 966,
+  "file_count": 85,
+  "case_count": 968,
   "files_by_label": {
     "synthetic": 28,
-    "mocked": 53,
+    "mocked": 54,
     "live-model": 5,
     "source-parity": 2,
     "browser": 0
@@ -378,6 +378,16 @@
         "mocked"
       ],
       "cases": 5,
+      "evidence_status": "partial",
+      "note": ""
+    },
+    {
+      "path": "Backend/tests/test_ai_period_coverage_facts.py",
+      "kind": "test",
+      "labels": [
+        "mocked"
+      ],
+      "cases": 2,
       "evidence_status": "partial",
       "note": ""
     },

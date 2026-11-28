@@ -358,6 +358,43 @@ def check_scope_data_availability(
         "available_periods": sorted(list(available_periods_set), key=_period_sort_key),
     }
 
+def describe_period_coverage(available_periods: list[str], asked_month: str, asked_year: int) -> dict[str, str] | None:
+    """Published months as verified facts: 'May to July 2026' and the nearest month to the asked one.
+
+    ``available_periods`` are labels such as 'May 2026'. Returns None when nothing is published.
+    """
+    order = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+    points: list[tuple[int, str]] = []
+    for label in available_periods:
+        parts = str(label).split()
+        if len(parts) == 2 and parts[1].isdigit() and parts[0].casefold() in order:
+            points.append((int(parts[1]) * 12 + order.index(parts[0].casefold()), f"{parts[0].title()} {parts[1]}"))
+    if not points:
+        return None
+    points = sorted(set(points))
+    asked = int(asked_year) * 12 + order.index(str(asked_month).casefold()) if str(asked_month).casefold() in order else None
+    runs: list[list[tuple[int, str]]] = []
+    for pt in points:
+        if runs and pt[0] == runs[-1][-1][0] + 1:
+            runs[-1].append(pt)
+        else:
+            runs.append([pt])
+
+    def _name(pt: tuple[int, str]) -> str:
+        return pt[1]
+
+    texts = []
+    for run in runs:
+        if len(run) == 1:
+            texts.append(_name(run[0]))
+        elif len(run) == 2:
+            texts.append(f"{_name(run[0])} and {_name(run[1])}")
+        else:
+            texts.append(f"{_name(run[0])} to {_name(run[-1])}")
+    nearest = min(points, key=lambda pt: (abs(pt[0] - asked), pt[0]))[1] if asked is not None else points[-1][1]
+    return {"published": ", ".join(texts), "nearest": nearest}
+
+
 # Canonical country attribution by team and performance level.
 TEAM_DEFAULT_REGION: dict[str, str] = {
     "inbound": "EGY",
