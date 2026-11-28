@@ -8,7 +8,7 @@ verified is not used. source-parity here is partial because the reviewer has not
 
 ## Counts
 
-Test files: 86. Test functions or `it` blocks: 971.
+Test files: 86. Test functions or `it` blocks: 974.
 A file can carry more than one label, so the label counts can add up to more than the file count.
 
 | Label | Files | Evidence status of what the label proves |
@@ -49,7 +49,7 @@ A file can carry more than one label, so the label counts can add up to more tha
 | `Backend/tests/test_ai_feedback_learning.py` | test | `mocked` | 8 | partial |
 | `Backend/tests/test_ai_feedback_regression_loop.py` | test | `mocked` | 2 | partial |
 | `Backend/tests/test_ai_flexible_scenarios.py` | test | `mocked` | 7 | partial |
-| `Backend/tests/test_ai_followup_period_carryover.py` | test | `mocked` | 10 | partial |
+| `Backend/tests/test_ai_followup_period_carryover.py` | test | `mocked` | 12 | partial |
 | `Backend/tests/test_ai_full_coverage_egy_uae.py` | test | `mocked` | 7 | partial |
 | `Backend/tests/test_ai_guided_reads.py` | test | `mocked` | 6 | partial |
 | `Backend/tests/test_ai_independent_eval_scoring.py` | test | `synthetic` | 7 | not applicable |
@@ -59,7 +59,7 @@ A file can carry more than one label, so the label counts can add up to more tha
 | `Backend/tests/test_ai_model_led_phases2_3.py` | test | `mocked` | 14 | partial |
 | `Backend/tests/test_ai_model_led_phases4_5.py` | test | `mocked` | 2 | partial |
 | `Backend/tests/test_ai_official_scoring_parity.py` | test | `mocked` | 5 | partial |
-| `Backend/tests/test_ai_period_coverage_facts.py` | test | `mocked` | 2 | partial |
+| `Backend/tests/test_ai_period_coverage_facts.py` | test | `mocked` | 3 | partial |
 | `Backend/tests/test_ai_person_name_routing.py` | test | `synthetic` | 4 | not applicable |
 | `Backend/tests/test_ai_phase1_runtime.py` | test | `mocked` | 6 | partial |
 | `Backend/tests/test_ai_phase2_reconciliation.py` | test | `synthetic` | 21 | not applicable |

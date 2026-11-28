@@ -46,3 +46,23 @@ def test_no_data_month_lists_published_months(monkeypatch, word, month):
         assert "months with published data" in text and "nearest month" in text, text
     finally:
         db.close()
+
+
+@pytest.mark.parametrize("prompt", [
+    "what is the overall score for Marketing in January 2026",
+    "how did Marketing do in March 2026",
+    "Marketing score May 2026",
+])
+def test_every_team_no_data_reply_lists_months_and_the_nearest(monkeypatch, prompt):
+    _patch_records(monkeypatch, _multi_department_records())
+    ai_evidence_cache.clear()
+    db = _in_memory_db()
+    try:
+        orch = PmsAiOrchestrator(db, {"role": "Admin", "user_id": "cov-2", "has_unrestricted_team_access": True})
+        r = orch.run_chat_turn(AiChatRequest(prompt=prompt, session_state=SessionFilterContext(), provider_override="deterministic"))
+        text = (r.headline + " " + " ".join(r.narrative_bullets or [])).casefold()
+        assert r.outcome == "unavailable_data", (r.outcome, r.headline)
+        assert "months with published data" in text and "nearest month" in text, text
+        assert "october 2026" in text
+    finally:
+        db.close()
