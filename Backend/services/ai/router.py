@@ -4980,6 +4980,50 @@ class HybridQueryRouter:
                     confirmed_ctx = prior.model_copy() if prior else ConfirmedQueryContext()
                     confirmed_ctx.score_measure = eff_score_measure
 
+                    team_score_prior = bool(
+                        prior_eff is not None
+                        and prior_eff.team
+                        and (not explicit_team or explicit_team == prior_eff.team)
+                        and not prior_eff.single_person
+                        and not prior_eff.last_subject_employee_id
+                        and (
+                            prior_eff.intent == "current_value"
+                            or (
+                                prior_eff.ranking_winner is not None
+                                and prior_eff.ranking_winner.entity == "team"
+                                and len(prior_eff.ranking_results or []) <= 1
+                            )
+                        )
+                        and not re.search(
+                            r"\b(?:who|employees?|agents?|people|person|top|best|worst|bottom|rank(?:ed|ing)?|"
+                            r"lowest|highest|trend|history|compare|vs|versus)\b",
+                            lower,
+                        )
+                    )
+                    other_team_follow_up = bool(
+                        explicit_team and prior is not None and explicit_team != prior.team
+                        and (is_short_followup or re.match(r"\s*(?:the\s+)?same\s+(?:question|thing)?\s*for\b", lower))
+                        and not prior.single_person and not prior.last_subject_employee_id
+                        and prior.intent == "current_value"
+                        and not re.search(r"\b(?:who|employees?|agents?|people|top|best|worst|bottom|rank(?:ed|ing)?|trend|history|compare|vs|versus)\b", lower)
+                    )
+                    if (
+                        (team_score_prior or other_team_follow_up)
+                        and (relative_month_step or other_team_follow_up or (is_short_followup and has_explicit_month))
+                        and model_output.get("response_type") in ("clarification", "conversational")
+                    ):
+                        # The follow-up names a month or a team and the rest is known: answer it, do not ask again.
+                        _p0 = (relative_month_step or (explicit_periods if has_explicit_month else list((prior_eff or prior).periods)))[-1:]
+                        model_output = {
+                            "response_type": "tool_call",
+                            "tool_name": "get_kpi_diagnosis",
+                            "tool_arguments": {
+                                "team": explicit_team if other_team_follow_up else prior_eff.team, "metric_id": "overall_score",
+                                **({"period": _p0[0]} if _p0 else {}),
+                                "performance_level": "Employee", "score_measure": (prior_eff or prior).score_measure or "official",
+                            },
+                        }
+
                     # Parse tool calls from model output
                     if model_output.get("response_type") == "tool_call":
                         raw_calls = model_output.get("tool_calls")
@@ -5013,26 +5057,18 @@ class HybridQueryRouter:
                                 "tool_arguments": clean_args,
                             }]
                         if (
-                            prior_eff is not None
-                            and prior_eff.team
-                            and (not explicit_team or explicit_team == prior_eff.team)
-                            and not prior_eff.single_person
-                            and not prior_eff.last_subject_employee_id
+                            team_score_prior
+                            and parsed_calls[0]["tool_name"] in {
+                                "get_agent_spotlight_and_trend", "query_rankings", "rank_employees",
+                                "get_employee_history", "read_employee_history",
+                                "get_kpi_diagnosis_and_trends",
+                            }
                             and (
-                                prior_eff.intent == "current_value"
-                                or (
-                                    prior_eff.ranking_winner is not None
-                                    and prior_eff.ranking_winner.entity == "team"
-                                    and len(prior_eff.ranking_results or []) <= 1
-                                )
+                                parsed_calls[0]["tool_name"] != "get_kpi_diagnosis_and_trends"
+                                or str(parsed_calls[0]["tool_arguments"].get("kpi") or parsed_calls[0]["tool_arguments"].get("metric_id") or "").endswith("overall_score")
+                                or not (parsed_calls[0]["tool_arguments"].get("kpi") or parsed_calls[0]["tool_arguments"].get("metric_id"))
                             )
-                            and not re.search(
-                                r"\b(?:who|employees?|agents?|people|person|top|best|worst|bottom|rank(?:ed|ing)?|"
-                                r"lowest|highest|trend|history|compare|vs|versus)\b",
-                                lower,
-                            )
-                            and parsed_calls[0]["tool_name"] in {"get_agent_spotlight_and_trend", "query_rankings", "get_employee_history", "read_employee_history"}
-                        ):
+):
                             # "and last month?" after a team score stays a team score; the planner drifted to people.
                             _keep_period = (
                                 (relative_month_step or explicit_periods)[-1:]

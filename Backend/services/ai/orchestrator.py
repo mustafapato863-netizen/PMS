@@ -736,6 +736,27 @@ def _unsupported_tool_bullets(tool_name: str) -> list[str]:
     return ["For example: the overall score for a team in a given month, or who is leading a team."]
 
 
+def _coverage_notes(
+    records: Any, *, team: str | None, function: str | None, region: str | None, month: str, year: int, label: str
+) -> tuple[list[str], list[str]]:
+    """Verified no-data facts: the team's published months and the nearest one. Empty when unknown."""
+    if not team:
+        return [], []
+    try:
+        avail = check_scope_data_availability(records, country=region, function=function, team=team, month=month, year=year)
+        if avail["has_data"]:
+            return [], []  # records exist for that month, so "no data" months would mislead
+        cov = describe_period_coverage(avail["available_periods"], month, year)
+    except Exception:
+        return [], []
+    if not cov:
+        return [], []
+    return (
+        [f"Months with published data for {label}: {cov['published']}.", f"The nearest month with data is {cov['nearest']}."],
+        [f"What is the {label} score in {cov['nearest']}?"],
+    )
+
+
 class PmsAiOrchestrator:
     """Coordinates zero-token 'AI is watching' alerts and multi-tool analytical chat turns."""
 
@@ -2869,25 +2890,10 @@ class PmsAiOrchestrator:
                 branch_clause = f" in {str(branch).capitalize()}" if branch and str(branch).casefold() != "all" else ""
                 missing_headline = f"No published PMS evaluation records exist for {emp_name or missing_scope_name}{branch_clause} in {month_str} {year_int}."
                 if not emp_name and not emp_id and missing_context.team:
-                    try:
-                        _cov = describe_period_coverage(
-                            check_scope_data_availability(
-                                registry.ctx.get_scoped_records(),
-                                country=current_region,
-                                function=missing_context.function,
-                                team=missing_context.team,
-                            )["available_periods"],
-                            month_str,
-                            year_int,
-                        )
-                    except Exception:
-                        _cov = None
-                    if _cov:
-                        missing_bullets = [
-                            f"Months with published data for {missing_scope_name}: {_cov['published']}.",
-                            f"The nearest month with data is {_cov['nearest']}.",
-                        ]
-                        missing_followups = [f"What is the {missing_scope_name} score in {_cov['nearest']}?"]
+                    missing_bullets, missing_followups = _coverage_notes(
+                        registry.ctx.get_scoped_records(), team=missing_context.team, function=missing_context.function,
+                        region=current_region, month=month_str, year=int(year_int), label=str(missing_scope_name),
+                    )
             missing_response = AiChatResponsePayload(
                 trace_id="",
                 conversation_id=active_conversation_id,
@@ -6630,6 +6636,8 @@ class PmsAiOrchestrator:
             synthesis.suggested_followups = []
             if not verified_answer_family:
                 routed.outcome = "unavailable_data"
+        cov_bullets: list[str] = []
+        cov_followups: list[str] = []
         if routed.plan.verified_cohort_score:
             period = format_period_label(routed.plan.periods[0])
             score_subject = routed.plan.team or routed.plan.function
@@ -6664,7 +6672,16 @@ class PmsAiOrchestrator:
                     if score_unavail_note
                     else f"Overall PMS score is not available for {score_subject} in {period}."
                 )
-            synthesis.narrative_bullets = []
+                if not routed.plan.employee_id and routed.plan.team and len(period.split()) == 2:
+                    _bul, _fol = _coverage_notes(
+                        ctx.get_scoped_records(), team=routed.plan.team, function=routed.plan.function,
+                        region=routed.confirmed_context.region, month=period.split()[0], year=int(period.split()[1]),
+                        label=str(score_subject),
+                    )
+                    cov_bullets, cov_followups = _bul, _fol
+            synthesis.narrative_bullets = cov_bullets if (not score_evidence) else []
+            if not score_evidence and cov_followups:
+                synthesis.suggested_followups = cov_followups
             synthesis.detail_bullets = []
         position_answer = ranked_positions_answer(req.prompt, tool_digests, typed_evidence)
         if position_answer and routed.outcome == "answer":
@@ -7152,8 +7169,13 @@ class PmsAiOrchestrator:
                     evidence_envelope_v2 = []
                 if available_periods:
                     latest_avail = available_periods[-1]
-                    synthesis.narrative_bullets = [f"The latest verified period for this scope is {latest_avail}."]
-                    synthesis.suggested_followups = [f"What is {routed.plan.team} score in {latest_avail}?"]
+                    _bul, _fol = _coverage_notes(
+                        ctx.get_scoped_records(), team=routed.plan.team, function=routed.plan.function,
+                        region=routed.confirmed_context.region, month=str(signals.detected_month), year=int(signals.detected_year),
+                        label=str(routed.plan.team),
+                    )
+                    synthesis.narrative_bullets = _bul or [f"The latest verified period for this scope is {latest_avail}."]
+                    synthesis.suggested_followups = _fol or [f"What is {routed.plan.team} score in {latest_avail}?"]
 
         if not post_exec_authorized:
             routed.outcome = "restricted_access"

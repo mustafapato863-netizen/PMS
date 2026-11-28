@@ -202,3 +202,67 @@ def test_team_score_follow_up_stays_a_team_score(monkeypatch, planner_tool, plan
         assert "marketing" in _text(r2), r2.headline
     finally:
         db.close()
+
+
+@pytest.mark.parametrize("planner_output", [
+    {"response_type": "tool_call", "tool_name": "rank_employees", "tool_arguments": {"team": "Marketing", "metric_id": "overall_score", "period": "2026-09", "limit": 10}},
+    {"response_type": "tool_call", "tool_name": "get_kpi_diagnosis_and_trends", "tool_arguments": {"team": "Marketing", "kpi": "marketing:overall_score"}},
+    {"response_type": "clarification", "clarification_prompt": "You are asking about the month before 2026-10. Which metric?", "clarification_choices": []},
+])
+def test_relative_month_follow_up_gets_the_team_score_not_a_view_or_a_question(monkeypatch, planner_output):
+    """Live probe: the planner answered 'last month' with a bottleneck view, a ranking, or a question."""
+    import json
+
+    from services.ai.provider_engine import ProviderResponse
+
+    monkeypatch.setenv("PMS_AI_MODEL_LED_PILOT_ENABLED", "true")
+
+    class Planner:
+        def generate(self, req):
+            return ProviderResponse(content=json.dumps(planner_output), provider="mock", model="mock-v1", latency_ms=1.0, outcome="success")
+
+    monkeypatch.setattr("services.ai.provider_engine.get_unified_provider_engine", lambda: Planner())
+    _patch_records(monkeypatch, _multi_department_records())
+    ai_evidence_cache.clear()
+    db = _in_memory_db()
+    try:
+        orch = PmsAiOrchestrator(db, {"role": "Admin", "user_id": "shape-2", "has_unrestricted_team_access": True})
+        r1 = orch.run_chat_turn(AiChatRequest(prompt="how did Marketing do in October 2026", session_state=SessionFilterContext(), provider_override="deterministic"))
+        r2 = orch.run_chat_turn(AiChatRequest(prompt="and last month?", session_state=r1.resolved_session_state, history=[]))
+        names = [str(getattr(c, "tool_name", "")) for c in (r2.tool_calls or [])]
+        assert names == ["get_kpi_diagnosis"], (names, r2.headline)
+        args = getattr(r2.tool_calls[0], "arguments", None) or {}
+        assert args.get("period") == "2026-09" and args.get("metric_id") == "overall_score", args
+        assert "bottleneck" not in _text(r2), r2.headline
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("follow_up", ["same question for Finance", "and for Finance?", "how about Finance in the same month?"])
+def test_other_team_follow_up_is_answered_not_asked_again(monkeypatch, follow_up):
+    """Live probe: 'same question for <team>' made the planner ask what to look at."""
+    import json
+
+    from services.ai.provider_engine import ProviderResponse
+
+    monkeypatch.setenv("PMS_AI_MODEL_LED_PILOT_ENABLED", "true")
+
+    class AsksAgain:
+        def generate(self, req):
+            return ProviderResponse(
+                content=json.dumps({"response_type": "clarification", "clarification_prompt": "What would you like to know about Finance?", "clarification_choices": []}),
+                provider="mock", model="mock-v1", latency_ms=1.0, outcome="success",
+            )
+
+    monkeypatch.setattr("services.ai.provider_engine.get_unified_provider_engine", lambda: AsksAgain())
+    _patch_records(monkeypatch, _multi_department_records())
+    ai_evidence_cache.clear()
+    db = _in_memory_db()
+    try:
+        orch = PmsAiOrchestrator(db, {"role": "Admin", "user_id": "shape-3", "has_unrestricted_team_access": True})
+        r1 = orch.run_chat_turn(AiChatRequest(prompt="how did Marketing do in September 2026", session_state=SessionFilterContext(), provider_override="deterministic"))
+        r2 = orch.run_chat_turn(AiChatRequest(prompt=follow_up, session_state=r1.resolved_session_state, history=[]))
+        assert r2.outcome != "clarification", (r2.outcome, r2.headline)
+        assert "finance" in r2.headline.casefold() and "september" in r2.headline.casefold(), r2.headline
+    finally:
+        db.close()
