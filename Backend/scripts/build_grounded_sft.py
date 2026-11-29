@@ -71,6 +71,24 @@ def from_score_answer(question: str, answer: str, meta: dict, rng: random.Random
     return out
 
 
+def reviewed_fields(rec: dict) -> tuple[str, str, str]:
+    """Question, verified facts and answer from one record of GET /api/ai/traces/export.
+
+    question = router_training_pair.sanitized_prompt
+    facts    = router_training_pair.tool_digest (the tool output, NOT the answer)
+    answer   = narrative_training_pair.headline (+ narrative_bullets)
+    Returns empty strings for anything missing so the caller can count and skip it.
+    """
+    router = rec.get("router_training_pair") or {}
+    narr = rec.get("narrative_training_pair") or {}
+    q = str(router.get("sanitized_prompt") or "").strip()
+    digest = router.get("tool_digest")
+    facts = json.dumps(digest, ensure_ascii=False, sort_keys=True) if digest else ""
+    parts = [str(narr.get("headline") or "").strip(), *[str(b).strip() for b in (narr.get("narrative_bullets") or [])]]
+    ans = " ".join(p for p in parts if p)
+    return q, facts, ans
+
+
 def refusal_for(question: str, meta: dict, rng: random.Random) -> dict:
     return row(f"Verified facts: none\n\nQuestion: {question}", rng.choice(REFUSALS), {**meta, "type": "refusal"})
 
@@ -92,6 +110,7 @@ def main() -> None:
     ap.add_argument("--export")
     ap.add_argument("--names")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--allow-empty-export", action="store_true", help="do not fail when the export yields no usable rows")
     a = ap.parse_args()
     rng = random.Random(a.seed)
     names = [l.strip() for l in Path(a.names).read_text().splitlines()] if a.names else []
@@ -109,20 +128,28 @@ def main() -> None:
     rng.shuffle(refusal_pool)
     rows += refusal_pool[: max(1, len(rows) // 4)]  # refusals stay about 20% of rows
     leaks: list[str] = []
+    skipped_export = 0
     if a.export:
         data = json.loads(Path(a.export).read_text())
         for rec in data.get("records", []):
             if not rec.get("reviewer_verified"):
                 continue
-            pair = rec.get("narrative_training_pair") or {}
-            q, ans = str(pair.get("input") or pair.get("prompt") or ""), str(pair.get("output") or pair.get("completion") or "")
-            if not q or not ans:
+            q, facts, ans = reviewed_fields(rec)
+            if not q or not facts or not ans:
+                skipped_export += 1
                 continue
-            reasons = leak_reasons(q + " " + ans, names) + (["employee_id"] if EMP_ID.search(q + ans) and "<EMPLOYEE_ID>" not in q else [])
+            blob = q + " " + facts + " " + ans
+            reasons = leak_reasons(blob, names) + (["employee_id"] if EMP_ID.search(blob) and "<EMPLOYEE_ID>" not in q else [])
             if reasons:
                 leaks.append(f"{rec.get('trace_id')}: dropped ({','.join(reasons)})")
                 continue
-            rows.append(row(f"Verified facts: {ans}\n\nQuestion: {q}", ans, {"source": "real_export", "trace_id": rec.get("trace_id"), "type": "grounded"}))
+            rows.append(row(f"Verified facts: {facts}\n\nQuestion: {q}", ans, {"source": "real_export", "trace_id": rec.get("trace_id"), "type": "grounded"}))
+    if a.export:
+        n_real = sum(1 for r in rows if r["meta"].get("source") == "real_export")
+        total = len(data.get("records", []))
+        print(f"export: {total} records, {n_real} usable, {skipped_export} skipped (missing question/facts/answer), {len(leaks)} dropped for leaks")
+        if n_real == 0 and not a.allow_empty_export:
+            raise SystemExit("ERROR: --export given but 0 real rows were built. Check the export format or pass --allow-empty-export.")
     # final leak pass over everything written
     kept = []
     for r in rows:
