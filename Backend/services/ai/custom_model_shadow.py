@@ -78,6 +78,48 @@ def invented_numbers(answer: str, allowed_text: str) -> list[str]:
     return sorted(n for n in numbers_in(answer) if n not in allowed)
 
 
+def _fact_leaves(payload: Any) -> list[Any]:
+    if isinstance(payload, dict):
+        return [x for v in payload.values() for x in _fact_leaves(v)]
+    if isinstance(payload, (list, tuple)):
+        return [x for v in payload for x in _fact_leaves(v)]
+    return [payload]
+
+
+def fact_numbers(payload: Any) -> set[str]:
+    """Numeric facts the answer is expected to carry (bool and non-numeric leaves are ignored)."""
+    out: set[str] = set()
+    for leaf in _fact_leaves(payload):
+        if isinstance(leaf, bool) or leaf is None:
+            continue
+        if isinstance(leaf, (int, float)):
+            out.add(f"{leaf:g}" if isinstance(leaf, float) else str(leaf))
+    return out
+
+
+def facts_recalled(answer: str, payload: Any) -> tuple[int, int]:
+    """(numeric facts found in the answer, numeric facts supplied). Compares numbers only."""
+    wanted = fact_numbers(payload)
+    return len(wanted & numbers_in(answer)), len(wanted)
+
+
+def invented_vs_facts(answer: str, payload: Any) -> list[str]:
+    """Like invented_numbers but the question is NOT allowed as a source, so '10 minutes' is caught
+    even when the question suggested 10. Years in the facts count as facts."""
+    return invented_numbers(answer, json.dumps(payload, ensure_ascii=False, default=str))
+
+
+_PCT = re.compile(r"\d\s?%")
+
+
+def percent_unit_mismatch(answer: str, payload: Any) -> bool:
+    """Heuristic: the answer uses a percent sign but nothing in the facts is a percentage."""
+    text = json.dumps(payload, ensure_ascii=False, default=str).casefold()
+    if "%" in text or any(k in text for k in ("percent", "pct", "score", "rate", "ratio")):
+        return False
+    return bool(_PCT.search(answer or ""))
+
+
 def _call_model(user_payload: str) -> str:
     account = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or os.environ.get("CF_ACCOUNT_ID") or "").strip()
     token = (
@@ -111,20 +153,31 @@ def _run(question: str, facts_payload: dict[str, Any], live_answer: str) -> None
     outcome = "ok"
     invented: list[str] = []
     same = False
+    recalled, total = 0, 0
+    wrong_vs_facts: list[str] = []
+    pct_bad = False
     try:
         answer = _call_model(user_payload)
         invented = invented_numbers(answer, facts_text + " " + question)
+        recalled, total = facts_recalled(answer, facts_payload)
+        wrong_vs_facts = invented_vs_facts(answer, facts_payload)
+        pct_bad = percent_unit_mismatch(answer, facts_payload)
         same = " ".join(answer.split()).casefold() == " ".join((live_answer or "").split()).casefold()
     except Exception as exc:  # never affects the live answer
         outcome = f"error:{type(exc).__name__}"
     logger.info(
-        "custom_model_shadow outcome=%s latency_ms=%d invented_numbers=%d same_as_live=%s q_sha=%s lora=%s",
+        "custom_model_shadow outcome=%s latency_ms=%d invented_numbers=%d same_as_live=%s q_sha=%s lora=%s "
+        "facts_recalled=%d facts_total=%d invented_vs_facts=%d percent_unit_mismatch=%s",
         outcome,
         int((time.monotonic() - started) * 1000),
         len(invented),
         same,
         hashlib.sha256(question.encode()).hexdigest()[:8],
         os.environ.get("PMS_AI_CUSTOM_MODEL_LORA", DEFAULT_LORA),
+        recalled,
+        total,
+        len(wrong_vs_facts),
+        pct_bad,
     )
 
 

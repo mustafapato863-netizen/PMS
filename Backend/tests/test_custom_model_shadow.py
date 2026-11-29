@@ -33,3 +33,25 @@ def test_shadow_never_raises_without_credentials(monkeypatch):
 def test_invented_numbers():
     assert m.invented_numbers("Nadia scored 96.0, rank 1 of 4", "Nadia 96.0") == ["1", "4"]
     assert m.invented_numbers("scored 1,250", "1250") == []
+
+
+def test_review_cases_wrong_unit_and_question_suggested_number():
+    facts = {"scope": "Nadia", "period": "September 2026", "waiting_time_min": 6.2}
+    # old metric: both pass with zero invented numbers
+    assert m.invented_numbers("Waiting time was 6.2% in September 2026.", str(facts)) == []
+    assert m.invented_numbers("It was 10 minutes.", str(facts) + " is it 10 minutes?") == []
+    # new metrics catch them
+    assert m.percent_unit_mismatch("Waiting time was 6.2% in September 2026.", facts) is True
+    assert m.percent_unit_mismatch("Waiting time was 6.2 minutes.", facts) is False
+    assert m.invented_vs_facts("It was 10 minutes.", facts) == ["10"]
+
+
+def test_facts_recalled_counts_numeric_facts_only():
+    facts = {"scope": "Nadia", "waiting_time_min": 6.2, "target": 5.0, "met": False}
+    assert m.facts_recalled("Nadia: 6.2 minutes vs target 5.", facts) == (2, 2)
+    assert m.facts_recalled("Nadia was fine.", facts) == (0, 2)
+    assert m.facts_recalled("anything", {"scope": "Nadia"}) == (0, 0)
+
+
+def test_percent_facts_are_not_flagged():
+    assert m.percent_unit_mismatch("Scored 96.0%.", {"overall_score_percent": 96.0}) is False
