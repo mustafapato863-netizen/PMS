@@ -221,3 +221,20 @@ def test_live_model_writes_overall_score_from_supplied_facts(monkeypatch):
     response = synthesize_overall_score("What is the Inbound score?", data)
     assert response is not None and response.provider_used in ("cloudflare", "nvidia"), response
     assert _validated_score_answer(response.headline, OverallScoreFacts("September 2026", "Inbound", "All Branches", 85.0))
+
+
+def test_shadow_is_sampled_before_the_answer_and_sees_fallback_turns(monkeypatch):
+    from services.ai import custom_model_shadow as shadow
+
+    monkeypatch.setenv("PMS_AI_LOCAL_SYNTHESIS_ENABLED", "true")
+    install_scripted_provider(monkeypatch, {"answer": "Dubai had more. Alice approved it."})  # fails validation -> fallback
+    seen = []
+    monkeypatch.setattr(shadow, "begin", lambda: seen.append("begin") or True)
+    monkeypatch.setattr(shadow, "finish", lambda sampled, q, f, ans, outcome="none": seen.append((sampled, outcome)) or True)
+    import services.ai.local_evidence_synthesis as les
+
+    monkeypatch.setattr(les, "shadow_begin", shadow.begin)
+    monkeypatch.setattr(les, "shadow_finish", shadow.finish)
+    response = synthesize_branch_bookings("Compare Dubai and Sharjah Inbound bookings", evidence())
+    assert response is not None and response.metrics.fallback_outcome != "none"
+    assert seen[0] == "begin" and seen[1] == (True, "invalid_or_unverified_response")

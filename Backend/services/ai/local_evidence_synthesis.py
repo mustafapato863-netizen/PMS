@@ -20,7 +20,7 @@ from services.ai.llm_client import (
     synthesis_timeout_seconds,
 )
 from services.ai.config import get_ai_runtime_config
-from services.ai.custom_model_shadow import maybe_shadow
+from services.ai.custom_model_shadow import begin as shadow_begin, count as shadow_count, finish as shadow_finish
 from services.ai.prompt_versions import (
     EXECUTIVE_VARIATION_PROMPT_VERSION,
     NARROW_EVIDENCE_SYNTHESIS_PROMPT_VERSION,
@@ -185,7 +185,7 @@ def _validated_score_answer(answer: Any, facts: OverallScoreFacts) -> bool:
     return all(float(token.replace(",", "")) in allowed_numbers for token in _number.findall(answer))
 
 
-def _generate_local_answer(
+def _generate_local_answer_unshadowed(
     *,
     question: str,
     facts_payload: dict[str, Any],
@@ -273,7 +273,6 @@ def _generate_local_answer(
     metrics.provider_used = provider_used
     metrics.model_used = model_used
     metrics.fallback_outcome = "none"
-    maybe_shadow(question, facts_payload, str(answer))  # no-op unless PMS_AI_CUSTOM_MODEL=shadow
     return NarrativeSynthesisResult(
         headline=str(answer).strip(),
         narrative_bullets=[],
@@ -282,6 +281,20 @@ def _generate_local_answer(
         model_used=model_used,
         metrics=metrics,
     )
+
+
+def _generate_local_answer(**kwargs: Any) -> NarrativeSynthesisResult:
+    """Sample for the custom-model shadow BEFORE the live call, then shadow whatever the live path
+    finally returned (model answer or fallback). No-op unless PMS_AI_CUSTOM_MODEL=shadow."""
+    sampled = shadow_begin()
+    try:
+        res = _generate_local_answer_unshadowed(**kwargs)
+    except Exception:
+        if sampled:
+            shadow_count("live_error")
+        raise
+    shadow_finish(sampled, kwargs["question"], kwargs["facts_payload"], str(res.headline), res.metrics.fallback_outcome or "none")
+    return res
 
 
 def synthesize_overall_score(
