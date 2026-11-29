@@ -56,17 +56,79 @@ def _float_env(name: str, default: float) -> float:
         return default
 
 
+def _redis():
+    try:
+        from services.redis_provider import redis_client
+
+        return redis_client or None
+    except Exception:
+        return None
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
 def _take_daily_slot() -> bool:
+    """Daily cap shared by all workers through Redis (INCR on a UTC-day key).
+
+    If Redis is unreachable, fall back to a per-process counter with the cap split across
+    WEB_CONCURRENCY workers, so the total stays near the cap instead of cap x workers."""
     global _day, _count
     cap = int(_float_env("PMS_AI_CUSTOM_MODEL_DAILY_CAP", 100))
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = _today()
+    client = _redis()
+    if client is not None:
+        key = f"pms:ai:custom_shadow:cap:{today}"
+        try:
+            used = int(client.incr(key))
+            if used == 1:
+                client.expire(key, 172800)
+            if used > cap:
+                client.decr(key)
+                return False
+            return True
+        except Exception:
+            pass
+    workers = max(1, int(_float_env("WEB_CONCURRENCY", 1)))
+    local_cap = max(1, cap // workers) if cap > 0 else 0
     with _lock:
         if today != _day:
             _day, _count = today, 0
-        if _count >= cap:
+        if _count >= local_cap:
             return False
         _count += 1
         return True
+
+
+_local_counts: dict[str, int] = {}
+
+
+def count(event: str) -> None:
+    """Daily counters: eligible, sampled, skipped_sample, skipped_cap, ok, timeout, error, live_fallback.
+    Shared in Redis when available (best effort), always kept per process too. Never raises."""
+    try:
+        with _lock:
+            _local_counts[event] = _local_counts.get(event, 0) + 1
+        client = _redis()
+        if client is not None:
+            key = f"pms:ai:custom_shadow:counts:{_today()}"
+            client.hincrby(key, event, 1)
+            client.expire(key, 14 * 86400)
+    except Exception:
+        pass
+
+
+def counts_today() -> dict[str, int]:
+    client = _redis()
+    if client is not None:
+        try:
+            raw = client.hgetall(f"pms:ai:custom_shadow:counts:{_today()}") or {}
+            return {(k.decode() if isinstance(k, bytes) else k): int(v) for k, v in raw.items()}
+        except Exception:
+            pass
+    with _lock:
+        return dict(_local_counts)
 
 
 def numbers_in(text: str) -> set[str]:
@@ -146,7 +208,7 @@ def _call_model(user_payload: str) -> str:
     return res.get("response") or ""
 
 
-def _run(question: str, facts_payload: dict[str, Any], live_answer: str) -> None:
+def _run(question: str, facts_payload: dict[str, Any], live_answer: str, live_outcome: str = "none") -> None:
     started = time.monotonic()
     facts_text = json.dumps(facts_payload, ensure_ascii=False, default=str)
     user_payload = f"Verified facts: {facts_text}\n\nQuestion: {question[:600]}"
@@ -164,10 +226,14 @@ def _run(question: str, facts_payload: dict[str, Any], live_answer: str) -> None
         pct_bad = percent_unit_mismatch(answer, facts_payload)
         same = " ".join(answer.split()).casefold() == " ".join((live_answer or "").split()).casefold()
     except Exception as exc:  # never affects the live answer
-        outcome = f"error:{type(exc).__name__}"
+        is_timeout = isinstance(exc, TimeoutError) or "timed out" in str(exc).casefold() or "timeout" in type(exc).__name__.casefold()
+        outcome = "timeout" if is_timeout else f"error:{type(exc).__name__}"
+    # timeouts and errors stay in the denominator: they are counted as sampled, never dropped
+    count("ok" if outcome == "ok" else ("timeout" if outcome == "timeout" else "error"))
     logger.info(
-        "custom_model_shadow outcome=%s latency_ms=%d invented_numbers=%d same_as_live=%s q_sha=%s lora=%s "
+        "custom_model_shadow live_outcome=%s outcome=%s latency_ms=%d invented_numbers=%d same_as_live=%s q_sha=%s lora=%s "
         "facts_recalled=%d facts_total=%d invented_vs_facts=%d percent_unit_mismatch=%s",
+        live_outcome,
         outcome,
         int((time.monotonic() - started) * 1000),
         len(invented),
@@ -181,16 +247,39 @@ def _run(question: str, facts_payload: dict[str, Any], live_answer: str) -> None
     )
 
 
-def maybe_shadow(question: str, facts_payload: dict[str, Any], live_answer: str) -> bool:
-    """Fire-and-forget. Returns True if a shadow call was started. Never raises."""
+def begin() -> bool:
+    """Decide BEFORE the live answer is produced, so turns where the live path later fails or falls back
+    are sampled at the same rate as successes. Returns True if this turn is sampled. Never raises."""
     try:
         if mode() != "shadow":
             return False
+        count("eligible")
         if random.random() > max(0.0, min(1.0, _float_env("PMS_AI_CUSTOM_MODEL_SAMPLE", 0.1))):
+            count("skipped_sample")
             return False
         if not _take_daily_slot():
+            count("skipped_cap")
             return False
-        threading.Thread(target=_run, args=(question, facts_payload, live_answer), daemon=True).start()
+        count("sampled")
         return True
     except Exception:
         return False
+
+
+def finish(sampled: bool, question: str, facts_payload: dict[str, Any], live_answer: str, live_outcome: str = "none") -> bool:
+    """Run the shadow call for a turn begin() sampled. live_outcome is the live fallback_outcome
+    ("none" means the live model answer was used). Fire-and-forget, never raises."""
+    try:
+        if not sampled:
+            return False
+        if live_outcome != "none":
+            count("live_fallback")
+        threading.Thread(target=_run, args=(question, facts_payload, live_answer, live_outcome), daemon=True).start()
+        return True
+    except Exception:
+        return False
+
+
+def maybe_shadow(question: str, facts_payload: dict[str, Any], live_answer: str) -> bool:
+    """Back-compat: decide and run after the answer exists (success-only sampling). Prefer begin()/finish()."""
+    return finish(begin(), question, facts_payload, live_answer)
