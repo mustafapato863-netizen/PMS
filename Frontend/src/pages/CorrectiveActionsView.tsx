@@ -20,7 +20,7 @@ import { MONTHS, periodOf, summarizeActions } from '../features/executive/compos
 import { executiveFunctionForTeam } from '../features/executive/functions';
 import { useUserRole } from '../context/RoleContext';
 import CustomDropdown from '../components/common/CustomDropdown';
-import ResponsiveFilters from '../components/common/ResponsiveFilters';
+import FilterDock from '../components/common/FilterDock';
 import { ActionFollowUpPanel } from '../components/actions/ActionFollowUpBoard';
 import { TeamActionsPanel } from '../components/actions/TeamActionsPanel';
 import { canDeleteCorrectiveAction, canEditActionFollowUp, dueBadgeLabel } from '../components/actions/dueBadge';
@@ -322,8 +322,18 @@ export default function CorrectiveActionsView() {
         <article className="pms-glass-surface rf-stat-card relative overflow-hidden rounded-[16px] p-4" style={{ background: 'var(--pms-grad-panel-warn)', borderColor: 'var(--pms-grad-panel-warn-border)' }}><span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--pms-grad-grade-c)' }} /><p className="text-xs font-bold uppercase tracking-wider text-amber-700">Pending sync</p><p className="mt-2 text-3xl font-black text-[var(--text-primary)]">{pendingSync}</p></article>
       </section>}
 
-      {pageTab === 'all' && <ResponsiveFilters
+      {pageTab === 'all' && <FilterDock
         label="Action filters"
+        primary={<>
+          <CustomDropdown value={teamFilter} options={['All teams', ...teams]} onChange={setTeamFilter} icon={<Filter size={15} />} ariaLabel="Filter by team" className="filter-dock__field" />
+          <CustomDropdown value={monthFilter} options={['All months', ...months]} onChange={setMonthFilter} icon={<CalendarDays size={15} />} ariaLabel="Filter by month" className="filter-dock__field" />
+        </>}
+        onClear={() => {
+          setSearch('');
+          setTeamFilter('All teams');
+          setMonthFilter('All months');
+          setTypeFilter('All types');
+        }}
         activeCount={Number(Boolean(search.trim())) + Number(teamFilter !== 'All teams') + Number(monthFilter !== 'All months') + Number(typeFilter !== 'All types')}
       >
         <section className="responsive-filter-content" aria-label="Corrective action filters">
@@ -333,12 +343,10 @@ export default function CorrectiveActionsView() {
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search employee, team or action…" className="min-h-11 w-full rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] pl-10 pr-3 text-sm outline-none transition focus:border-blue-500" />
             </label>
-            <CustomDropdown value={teamFilter} options={['All teams', ...teams]} onChange={setTeamFilter} icon={<Filter size={15} />} ariaLabel="Filter by team" className="w-full" buttonClassName="w-full min-h-11 rounded-xl" size="lg" />
-            <CustomDropdown value={monthFilter} options={['All months', ...months]} onChange={setMonthFilter} icon={<CalendarDays size={15} />} ariaLabel="Filter by month" className="w-full" buttonClassName="w-full min-h-11 rounded-xl" size="lg" />
             <CustomDropdown value={typeFilter} options={['All types', ...ACTION_TYPES]} onChange={setTypeFilter} icon={<FileText size={15} />} ariaLabel="Filter by action type" className="w-full sm:col-span-2" buttonClassName="w-full min-h-11 rounded-xl" size="lg" />
           </div>
         </section>
-      </ResponsiveFilters>}
+      </FilterDock>}
 
       {pageTab === 'all' && filteredActions.length > 0 ? (
         <section className="grid gap-4 md:grid-cols-2" aria-label="Corrective action records">

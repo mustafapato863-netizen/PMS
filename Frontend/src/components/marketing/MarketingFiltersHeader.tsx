@@ -1,7 +1,7 @@
 import { ArrowLeft, Briefcase, Download, Megaphone } from 'lucide-react';
 import Breadcrumb from '../common/Breadcrumb';
 import CustomDropdown from '../common/CustomDropdown';
-import ResponsiveFilters from '../common/ResponsiveFilters';
+import FilterDock from '../common/FilterDock';
 import { teamPath } from '../../types';
 import type {
   MarketingFilters,
@@ -56,6 +56,7 @@ const MarketingFiltersHeader = ({
       ]}
       onChange={(val) => onPeriodChange(String(val))}
       ariaLabel={`${teamLabel} month`}
+      className="filter-dock__field"
       size="md"
     />
   );
@@ -102,47 +103,35 @@ const MarketingFiltersHeader = ({
         </div>
 
         <div className="marketing-header-controls">
-          <ResponsiveFilters activeCount={activeFilterCount} label="Filters">
-          {isPositionView && (
-            <CustomDropdown
-              value="Employee"
-              options={['Employee']}
-              onChange={() => {}}
-              ariaLabel={`${teamLabel} performance level`}
-              disabled
-              size="md"
-            />
-          )}
-
-          {!isPositionView && monthControl}
-
-          <CustomDropdown
-            value={filters.region}
-            options={(['All', 'EGY', 'UAE'] as MarketingRegion[]).map((r) => ({
-              value: r,
-              label: r === 'All' ? 'All Regions' : r,
-            }))}
-            onChange={(val) => onChange('region', val as MarketingRegion)}
-            ariaLabel={`${teamLabel} region`}
-            size="md"
-          />
-
-          {isPositionView && monthControl}
-
-          {!isPositionView && (
-            <CustomDropdown
-              value={filters.position || ''}
-              options={[
-                { value: '', label: 'All Positions' },
-                ...positions.map((p) => ({ value: p, label: p })),
-              ]}
-              onChange={(val) => onChange('position', val ? String(val) : undefined)}
-              ariaLabel={`${teamLabel} position`}
-              size="md"
-            />
-          )}
-
-          </ResponsiveFilters>
+          <FilterDock activeCount={activeFilterCount} primary={
+            <>
+              {monthControl}
+              <CustomDropdown
+                className="filter-dock__field"
+                value={filters.region}
+                options={(['All', 'EGY', 'UAE'] as MarketingRegion[]).map((r) => ({
+                  value: r,
+                  label: r === 'All' ? 'All Regions' : r,
+                }))}
+                onChange={(val) => onChange('region', val as MarketingRegion)}
+                ariaLabel={`${teamLabel} region`}
+                size="md"
+              />
+            </>
+          }>
+            {!isPositionView && (
+              <CustomDropdown
+                value={filters.position || ''}
+                options={[
+                  { value: '', label: 'All Positions' },
+                  ...positions.map((p) => ({ value: p, label: p })),
+                ]}
+                onChange={(val) => onChange('position', val ? String(val) : undefined)}
+                ariaLabel={`${teamLabel} position`}
+                size="md"
+              />
+            )}
+          </FilterDock>
 
           {canExport && (
             <button

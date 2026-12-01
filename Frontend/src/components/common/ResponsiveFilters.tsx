@@ -307,7 +307,7 @@ const ResponsiveFilters = ({
 
       const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      ));
+      )).filter((element) => element.tabIndex >= 0);
       if (!focusable.length) return;
 
       const first = focusable[0];

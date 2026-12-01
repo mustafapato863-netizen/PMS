@@ -1,4 +1,4 @@
-.team-filter-dock {
+.filter-dock {
   position: fixed;
   z-index: 30;
   inset-inline-start: 50%;
@@ -17,13 +17,13 @@
   backdrop-filter: blur(12px);
 }
 
-.rf-page--team-dashboard:has(> .team-filter-dock) {
-  padding-bottom: 58px;
+.app-main .app-route-padding:has(.filter-dock) {
+  padding-bottom: calc(152px + env(safe-area-inset-bottom));
 }
 
-.team-filter-dock__field > button,
-.team-filter-dock__clear,
-.team-filter-dock__more .responsive-filter-trigger {
+.filter-dock__field > button,
+.filter-dock__clear,
+.filter-dock__more .responsive-filter-trigger {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -39,86 +39,96 @@
   font-weight: 650;
 }
 
-.team-filter-dock__clear {
+.filter-dock__field {
+  min-width: 0;
+  max-width: 220px;
+}
+
+.filter-dock__clear {
   width: auto;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.team-filter-dock__field > button:hover,
-.team-filter-dock__clear:hover,
-.team-filter-dock__more .responsive-filter-trigger:hover {
+.filter-dock__field > button:hover,
+.filter-dock__clear:hover,
+.filter-dock__more .responsive-filter-trigger:hover {
   border-color: var(--border-light);
   background: var(--bg-base);
   box-shadow: none;
   transform: none;
 }
 
-.team-filter-dock__field > button:focus-visible,
-.team-filter-dock__clear:focus-visible {
+.filter-dock__field > button:focus-visible,
+.filter-dock__clear:focus-visible {
   outline: 2px solid var(--sgh-cyan-primary);
   outline-offset: 1px;
 }
 
-.team-filter-dock__field > button.is-filter-active,
-.team-filter-dock__field > button[aria-expanded='true'],
-.team-filter-dock__more .responsive-filter-trigger[aria-expanded='true'] {
+.filter-dock__field > button.is-filter-active,
+.filter-dock__field > button[aria-expanded='true'],
+.filter-dock__more .responsive-filter-trigger[aria-expanded='true'],
+.filter-dock__more .responsive-filter-trigger.has-active-filters {
   border-color: var(--sidebar-active-border);
   background: var(--sidebar-active-bg);
   color: var(--sidebar-active-text);
 }
 
-.team-filter-dock__more.responsive-filter-docked {
+.filter-dock__more.responsive-filter-docked {
   height: auto;
 }
 
-.team-filter-dock__more .responsive-filter-trigger {
+.filter-dock__more .responsive-filter-trigger {
   width: auto;
 }
 
-.team-filter-dock__more svg {
+.filter-dock__more svg {
   width: 14px;
   height: 14px;
 }
 
-.team-filter-dock__more .responsive-filter-tooltip {
+.filter-dock__more .responsive-filter-tooltip {
   display: none;
 }
 
 @media (max-width: 639px) {
-  .team-filter-dock__field > button,
-  .team-filter-dock__more .responsive-filter-trigger {
+  .filter-dock__field > button,
+  .filter-dock__more .responsive-filter-trigger {
     gap: 4px;
     padding-inline: 7px;
   }
-  .team-filter-dock__field > button > div {
+  .filter-dock__field > button > div {
     gap: 4px;
   }
 }
 
 @media (min-width: 1280px) {
-  .team-filter-dock {
+  .filter-dock {
     inset-inline-start: calc(50% + var(--app-sidebar-width) / 2);
     inset-block-end: 16px;
   }
 
-  .app-main.is-sidebar-collapsed .team-filter-dock {
+  .app-main .app-route-padding:has(.filter-dock) {
+    padding-bottom: 88px;
+  }
+
+  .app-main.is-sidebar-collapsed .filter-dock {
     inset-inline-start: calc(50% + var(--app-sidebar-collapsed-width) / 2);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .team-filter-dock {
+  .filter-dock {
     background: var(--bg-surface);
     backdrop-filter: none;
   }
 }
 
 @media print {
-  .team-filter-dock {
+  .filter-dock {
     display: none;
   }
-  .rf-page--team-dashboard:has(> .team-filter-dock) {
+  .app-main .app-route-padding:has(.filter-dock) {
     padding-bottom: 0;
   }
 }

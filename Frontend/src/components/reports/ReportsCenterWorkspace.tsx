@@ -11,7 +11,8 @@ import type {
   ReportOptions,
   ReportTemplate,
 } from '../../features/reports/types';
-import ResponsiveFilters from '../common/ResponsiveFilters';
+import FilterDock from '../common/FilterDock';
+import CustomDropdown from '../common/CustomDropdown';
 
 type SelectFilterOption = { value: string; label: string };
 
@@ -66,6 +67,7 @@ function SelectFilter({
   values,
   onChange,
   disabled = false,
+  docked = false,
   allLabel = 'All authorized',
 }: {
   label: string;
@@ -73,8 +75,23 @@ function SelectFilter({
   values: Array<string | SelectFilterOption>;
   onChange: (value: string) => void;
   disabled?: boolean;
+  docked?: boolean;
   allLabel?: string;
 }) {
+  const options = values.map((item) =>
+    typeof item === 'string' ? { value: item, label: item } : item
+  );
+  if (docked) return (
+    <CustomDropdown
+      ariaLabel={label}
+      value={value || ''}
+      options={[{ value: '', label: allLabel }, ...options]}
+      onChange={onChange}
+      disabled={disabled}
+      className="filter-dock__field"
+    />
+  );
+
   return (
     <label className="min-w-[155px] flex-1 space-y-1 text-xs font-bold text-[var(--text-secondary)]">
       <span>{label}</span>
@@ -86,10 +103,7 @@ function SelectFilter({
         className="min-h-10 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 text-sm font-semibold text-[var(--input-text)] outline-none focus:border-[var(--sgh-cyan-primary,#00A3E0)] focus:ring-2 focus:ring-[var(--sgh-cyan-primary,#00A3E0)]/20 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <option value="">{allLabel}</option>
-        {values.map((item) => {
-          const option = typeof item === 'string' ? { value: item, label: item } : item;
-          return <option key={option.value} value={option.value}>{option.label}</option>;
-        })}
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </label>
   );
@@ -203,7 +217,12 @@ export default function ReportsCenterWorkspace({
         </div>
       </section>
 
-      <ResponsiveFilters label="Report filters" activeCount={activeFilterEntries.length}>
+      <FilterDock label="Report filters" activeCount={activeFilterEntries.length}
+        primary={<>
+          <SelectFilter docked label="Select Reporting Period" value={filters.period} values={options.periods.map((period) => ({ value: period.key, label: periodLabel(period) }))} onChange={(value) => onFilterChange('period', value)} />
+          <SelectFilter docked label="Region" value={filters.region} values={options.regions} allLabel="All regions" onChange={(value) => onFilterChange('region', value)} />
+        </>}
+      >
       <section aria-label="Report filters" className="responsive-filter-content rounded-2xl border border-[var(--border-light)] bg-[var(--bg-surface)] p-4 shadow-sm md:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -213,9 +232,7 @@ export default function ReportsCenterWorkspace({
         </div>
 
         <div className="mt-4 grid gap-3 grid-cols-1 sm:grid-cols-2">
-          <SelectFilter label="Select Reporting Period" value={filters.period} values={options.periods.map((period) => period.key)} onChange={(value) => onFilterChange('period', value)} />
           <SelectFilter label="Comparison period" value={filters.comparison_period} values={options.periods.map((period) => period.key).filter((period) => period !== filters.period)} allLabel="No comparison" onChange={(value) => onFilterChange('comparison_period', value)} />
-          <SelectFilter label="Region" value={filters.region} values={options.regions} allLabel="All regions" onChange={(value) => onFilterChange('region', value)} />
           <SelectFilter label="Team" value={filters.team} values={options.teams} allLabel="All teams" onChange={(value) => onFilterChange('team', value)} />
           <SelectFilter label="Performance level" value={filters.performance_level} values={options.performance_levels} allLabel="All levels" onChange={(value) => onFilterChange('performance_level', value)} />
           <SelectFilter label="Position" value={filters.position} values={options.positions} allLabel="All positions" onChange={(value) => onFilterChange('position', value)} />
@@ -255,7 +272,7 @@ export default function ReportsCenterWorkspace({
 
         {!canGeneratePptx && <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700">Preview only - report generation is unavailable for your role.</p>}
       </section>
-      </ResponsiveFilters>
+      </FilterDock>
 
       {isFetching && <div role="status" className="text-right text-xs font-semibold text-[var(--text-muted)]">Refreshing report options...</div>}
 

@@ -240,6 +240,16 @@ export function CustomDropdown<T extends string | number = string>({
               aria-label={ariaLabel || 'Options'}
               aria-activedescendant={`${menuId}-option-${activeIndex}`}
               data-dropdown-menu="true"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeMenu();
+                } else if (event.key === 'Tab') {
+                  buttonRef.current?.focus();
+                  closeMenu(false);
+                }
+              }}
               initial={{ opacity: 0, scale: 0.95, y: -4 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -4 }}
