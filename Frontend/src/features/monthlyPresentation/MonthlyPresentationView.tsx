@@ -355,13 +355,6 @@ function MonthlyPresentationScreen({
   inlineAnalysis,
 }: MonthlyPresentationViewProps) {
   const isInline = Boolean(inlineAnalysis);
-  useEffect(() => {
-    if (isInline) return;
-    document.body.classList.add('mp-mac-cursor');
-    return () => {
-      document.body.classList.remove('mp-mac-cursor');
-    };
-  }, [isInline]);
 
   const { role } = useUserRole();
   const { currentUser } = useAuth();
@@ -1567,7 +1560,12 @@ function MonthlyPresentationScreen({
     [deleteAction, resolvedRoleData?.employeeId, storedActions],
   );
 
-  const [presentationMode, setPresentationMode] = useState(true);
+  const [presentationMode, setPresentationMode] = useState(false);
+  useEffect(() => {
+    if (isInline || !presentationMode) return;
+    document.body.classList.add('mp-mac-cursor');
+    return () => document.body.classList.remove('mp-mac-cursor');
+  }, [isInline, presentationMode]);
   // The global filter counts the always-applied region plus any active branch
   // and function deep dive; the reporting month is a required dimension, not a
   // filter (same as InsightsHeader, which does not count its period either).

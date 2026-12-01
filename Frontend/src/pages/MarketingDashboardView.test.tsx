@@ -352,7 +352,10 @@ describe('MarketingDashboardContent', () => {
     const mediaCard = screen.getByRole('heading', { name: 'Media Buyer' }).closest('article');
     fireEvent.click(within(mediaCard as HTMLElement).getByRole('button', { name: /Open Position/i }));
     expect(screen.getByRole('heading', { name: 'Media Buyer · Employee' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Marketing performance level')).toBeDisabled();
+    const filters = screen.getByRole('group', { name: 'Filters shortcuts' });
+    expect(within(filters).getByRole('combobox', { name: 'Marketing month' })).toBeInTheDocument();
+    expect(within(filters).getByRole('combobox', { name: 'Marketing region' })).toBeInTheDocument();
+    expect(within(filters).queryByRole('combobox', { name: 'Marketing performance level' })).not.toBeInTheDocument();
     expect(screen.getAllByText('90%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
     expect(screen.queryByText(/^Target:/)).not.toBeInTheDocument();

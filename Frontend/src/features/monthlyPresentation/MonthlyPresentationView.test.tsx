@@ -263,7 +263,7 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
     expect(screen.getByText('Offshore Egypt · September 2026')).toBeInTheDocument();
     expect(screen.getByTestId('header-region-badge')).toHaveTextContent('Offshore Egypt');
     expect(screen.getByTestId('header-page-indicator')).toHaveTextContent('Page 1 of 6');
-    expect(document.body).toHaveClass('mp-mac-cursor');
+    expect(document.body).not.toHaveClass('mp-mac-cursor');
     expect(screen.queryByRole('navigation', { name: 'Page sections' })).not.toBeInTheDocument();
   });
 
@@ -505,9 +505,6 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
     expect(chart.querySelector('[data-series="actual"]')).toBeTruthy();
     expect(chart.querySelector('[data-series="target"]')?.getAttribute('stroke-dasharray')).toBe('6 4');
     expect(screen.getByTestId('role-accountability')).toHaveTextContent(/accountable/i);
-
-    // Presentation Mode is enabled by default; exit it to add a new corrective action.
-    fireEvent.click(screen.getByRole('switch', { name: 'Presentation Mode' }));
 
     fireEvent.change(screen.getByLabelText('Description'), {
       target: { value: 'Coach the four inbound agents below 50% booking.' },
@@ -994,13 +991,8 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
     );
 
     const modeSwitch = () => screen.getByRole('switch', { name: 'Presentation Mode' });
-    // Presentation Mode is enabled by default when opening Monthly Report.
-    expect(modeSwitch()).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByText(/^Presenting$/i)).not.toBeInTheDocument();
-
-    // Toggle Presentation Mode off to verify action editing controls appear.
-    fireEvent.click(modeSwitch());
     expect(modeSwitch()).toHaveAttribute('aria-checked', 'false');
+    expect(document.body).not.toHaveClass('mp-mac-cursor');
     expect(screen.queryByText(/^Presenting$/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('function-card-call-center'));
@@ -1034,6 +1026,7 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
 
     fireEvent.click(modeSwitch());
     expect(modeSwitch()).toHaveAttribute('aria-checked', 'true');
+    expect(document.body).toHaveClass('mp-mac-cursor');
     expect(screen.queryByText(/^Presenting$/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('role-action-form')).not.toBeInTheDocument();
     expect(screen.queryByText('Add Corrective Action')).not.toBeInTheDocument();
@@ -1047,6 +1040,7 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
 
     const expectPresenting = () => {
       expect(modeSwitch()).toHaveAttribute('aria-checked', 'true');
+      expect(document.body).toHaveClass('mp-mac-cursor');
       expect(screen.queryByText(/^Presenting$/i)).not.toBeInTheDocument();
     };
 

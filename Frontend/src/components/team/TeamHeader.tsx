@@ -2,7 +2,7 @@ import { ArrowLeft, Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import CustomDropdown from '../common/CustomDropdown';
 import PerformanceLevelFilter from '../common/PerformanceLevelFilter';
-import ResponsiveFilters from '../common/ResponsiveFilters';
+import FilterDock from '../common/FilterDock';
 import Breadcrumb from '../common/Breadcrumb';
 import type { BreadcrumbItem } from '../common/Breadcrumb';
 import type { LocationKey, PerformanceLevelFilter as PerformanceLevel, PreApprovalsWorkflowFilter, CallCenterChannelFilter, RcmDomainFilter, RcmGroupFilter } from '../../types';
@@ -44,6 +44,7 @@ interface TeamHeaderProps {
   disabledPerformanceLevel?: boolean;
   lockedBranch?: string;
   lockedRegion?: string;
+  showFilters?: boolean;
   breadcrumbs: BreadcrumbItem[];
 }
 
@@ -83,6 +84,7 @@ const TeamHeader = ({
   disabledPerformanceLevel,
   lockedBranch,
   lockedRegion,
+  showFilters = true,
   breadcrumbs,
 }: TeamHeaderProps) => {
   const [branchesOpen, setBranchesOpen] = useState(false);
@@ -147,8 +149,42 @@ const TeamHeader = ({
           </h2>
           <Breadcrumb items={breadcrumbs} />
         </div>
+        {!showFilters && disabledPerformanceLevel && (
+          <span className="self-center whitespace-nowrap text-xs text-[var(--text-secondary)]">
+            {performanceLevel === 'All' ? 'Employee' : performanceLevel}
+          </span>
+        )}
       </div>
-      <ResponsiveFilters activeCount={activeFilterCount}>
+      {showFilters && <FilterDock activeCount={activeFilterCount} primary={
+        <>
+          <CustomDropdown
+            ariaLabel="Month"
+            className="filter-dock__field"
+            value={month}
+            options={[
+              { value: 'All', label: 'All Months' },
+              ...uniqueMonths.map((m) => ({ value: m, label: m })),
+            ]}
+            onChange={(val) => setMonth(String(val))}
+            size="md"
+          />
+          {(showRegionFilter || lockedRegion) && (
+            <CustomDropdown
+              ariaLabel="Region"
+              className="filter-dock__field"
+              disabled={Boolean(lockedRegion)}
+              value={lockedRegion || region}
+              options={lockedRegion ? [{ value: lockedRegion, label: lockedRegion }] : [
+                ...(allowAllRegions ? [{ value: 'All', label: 'All Regions' }] : []),
+                { value: 'EGY', label: 'Egypt (EGY)' },
+                { value: 'UAE', label: 'UAE' },
+              ]}
+              onChange={(val) => setRegion(val as 'All' | 'EGY' | 'UAE')}
+              size="md"
+            />
+          )}
+        </>
+      }>
         <PerformanceLevelFilter value={performanceLevel} onChange={setPerformanceLevel} disabled={disabledPerformanceLevel} />
 
         {showPreApprovalsWorkflowFilter && setPreApprovalsWorkflow && (
@@ -202,22 +238,6 @@ const TeamHeader = ({
           />
         )}
         
-        {/* Region Selector */}
-        {(showRegionFilter || lockedRegion) && (
-          <CustomDropdown
-            ariaLabel="Region"
-            disabled={Boolean(lockedRegion)}
-            value={lockedRegion || region}
-            options={lockedRegion ? [{ value: lockedRegion, label: lockedRegion }] : [
-              ...(allowAllRegions ? [{ value: 'All', label: 'All Regions' }] : []),
-              { value: 'EGY', label: 'Egypt (EGY)' },
-              { value: 'UAE', label: 'UAE' },
-            ]}
-            onChange={(val) => setRegion(val as 'All' | 'EGY' | 'UAE')}
-            size="md"
-          />
-        )}
-
         {/* Branch selector shared by the merged OP Final and IP Final views. */}
         {lockedBranch ? <CustomDropdown ariaLabel="Branch" disabled value={lockedBranch} options={[{ value: lockedBranch, label: lockedBranch }]} onChange={() => {}} size="md" /> : multiBranchFilter ? (
           <div ref={branchesRef} className="relative inline-block">
@@ -251,6 +271,7 @@ const TeamHeader = ({
           </div>
         ) : (
           <CustomDropdown
+            ariaLabel="Branch"
             value={location}
             options={branchOptions}
             onChange={(val) => setLocation(val as LocationKey)}
@@ -258,18 +279,7 @@ const TeamHeader = ({
           />
         )}
 
-        {/* Month Selector */}
-        <CustomDropdown
-          value={month}
-          options={[
-            { value: 'All', label: 'All Months' },
-            ...uniqueMonths.map((m) => ({ value: m, label: m })),
-          ]}
-          onChange={(val) => setMonth(String(val))}
-          size="md"
-        />
-
-      </ResponsiveFilters>
+      </FilterDock>}
     </div>
   );
 };

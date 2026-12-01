@@ -417,20 +417,22 @@ describe('InsightsView', () => {
     workspaceMock.query = {};
   });
 
-  it('renders the header with labelled Date, Regions, primary Functions, Teams and Levels filters in order', () => {
+  it('shows the date and region in the dock and the remaining filters in the sheet', () => {
     renderInsights();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Insights' })).toBeInTheDocument();
     expect(screen.getByText('Understand what happened, why it happened, and what to do next.')).toBeInTheDocument();
     const filters = screen.getByRole('group', { name: 'Insights filters' });
-    ['Date', 'Regions', 'Branches', 'Functions', 'Teams', 'Levels'].forEach((label) => {
+    const shortcuts = screen.getByRole('group', { name: 'Insights filters shortcuts' });
+    expect(within(shortcuts).getByRole('combobox', { name: 'Insight period' })).toHaveValue('2026-06');
+    expect(within(shortcuts).getByRole('combobox', { name: 'Region' })).toBeInTheDocument();
+    ['Branches', 'Functions', 'Teams', 'Levels'].forEach((label) => {
       expect(within(filters).getByText(label)).toBeInTheDocument();
     });
     const order = within(filters).getAllByRole('combobox').map((select) => select.getAttribute('aria-label'));
-    expect(order).toEqual(['Insight period', 'Region', 'Branch', 'Function', 'Team', 'Performance level']);
+    expect(order).toEqual(['Branch', 'Function', 'Team', 'Performance level']);
     expect(within(filters).getByRole('combobox', { name: 'Team' })).toHaveValue('');
     expect(within(filters).getByText('Primary')).toBeInTheDocument();
-    expect(within(filters).getByRole('combobox', { name: 'Insight period' })).toHaveValue('2026-06');
     expect(within(filters).getByRole('combobox', { name: 'Function' })).toHaveValue('');
     expect(within(filters).getByRole('combobox', { name: 'Performance level' })).toBeInTheDocument();
   });

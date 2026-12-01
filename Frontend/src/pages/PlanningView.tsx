@@ -6,7 +6,8 @@ import {
   Pencil, Target, Trash2, UserRound, X,
 } from 'lucide-react';
 import OverlayPortal from '../components/common/OverlayPortal';
-import ResponsiveFilters from '../components/common/ResponsiveFilters';
+import FilterDock from '../components/common/FilterDock';
+import CustomDropdown from '../components/common/CustomDropdown';
 import MilestonePanel from '../components/planning/MilestonePanel';
 import PlanFormModal from '../components/planning/PlanFormModal';
 import { PageLoadingSkeleton, PanelLoadingSkeleton } from '../components/common/SkeletonLoader';
@@ -291,8 +292,8 @@ export default function PlanningView() {
     );
   }
 
-  if (options.isLoading || plans.isLoading) return <PageLoadingSkeleton variant="detail" label="Preparing planning workspace" />;
-  if (options.error || plans.error || !options.data) return <div role="alert" className="m-8 rounded-2xl border border-red-500/20 bg-red-500/10 p-6 text-red-600">Unable to load planning workspace.</div>;
+  if (options.isLoading) return <PageLoadingSkeleton variant="detail" label="Preparing planning workspace" />;
+  if (options.error || !options.data) return <div role="alert" className="m-8 rounded-2xl border border-red-500/20 bg-red-500/10 p-6 text-red-600">Unable to load planning workspace.</div>;
 
   const tabs = ['Overview', 'Objectives', 'Actions', 'KPIs', 'Milestones', 'Notes'];
   const countFor = (value: string) => current?.counts[value.toLowerCase() as keyof typeof current.counts] ?? 0;
@@ -304,20 +305,33 @@ export default function PlanningView() {
         {options.data.can_edit && <button type="button" onClick={() => setNewOpen(true)} className="inline-flex min-h-10 items-center justify-center gap-1.5 self-start rounded-xl bg-gradient-to-r from-[#00A3E0] to-[#00A859] px-4 text-xs font-bold text-white shadow-sm transition-all hover:brightness-110 active:scale-[0.98] xl:self-auto"><Plus size={16} />New Plan</button>}
       </header>
 
-      <ResponsiveFilters label="Plan filters" activeCount={Number(Boolean(search.trim())) + Number(Boolean(team)) + Number(Boolean(owner)) + Number(Boolean(status))}>
+      <FilterDock
+        label="Plan filters"
+        activeCount={Number(Boolean(search.trim())) + Number(Boolean(team)) + Number(Boolean(owner)) + Number(Boolean(status))}
+        primary={<>
+          <CustomDropdown ariaLabel="Team" value={team} options={[{ value: '', label: 'All Teams' }, ...options.data.teams]} onChange={setTeam} className="filter-dock__field" />
+          <CustomDropdown ariaLabel="Status" value={status} options={[{ value: '', label: 'All Statuses' }, ...options.data.statuses]} onChange={setStatus} className="filter-dock__field" />
+        </>}
+        onClear={() => {
+          setSearch('');
+          setTeam('');
+          setOwner('');
+          setStatus('');
+        }}
+      >
         <div className="responsive-filter-content responsive-filter-content--planning">
           <label className="relative block">
             <span className="sr-only">Search plans</span>
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input className={`${input} w-full pl-9`} placeholder="Search plans..." value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-          <select aria-label="Team" className={`${input} w-full text-xs`} value={team} onChange={(event) => setTeam(event.target.value)}><option value="">All Teams</option>{options.data.teams.map((value) => <option key={value}>{value}</option>)}</select>
           <select aria-label="Plan owner" className={`${input} w-full text-xs`} value={owner} onChange={(event) => setOwner(event.target.value)}><option value="">All Plan Owners</option>{options.data.owners.map((value) => <option key={value.id} value={value.id}>{value.name}</option>)}</select>
-          <select aria-label="Status" className={`${input} w-full text-xs`} value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All Statuses</option>{options.data.statuses.map((value) => <option key={value}>{value}</option>)}</select>
         </div>
-      </ResponsiveFilters>
+      </FilterDock>
 
-      <div className="grid min-h-[612px] gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[390px_minmax(0,1fr)]">
+      {plans.isLoading ? <PanelLoadingSkeleton rows={6} label="Loading plans" /> : plans.error ? (
+        <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 p-6 text-red-600">Unable to load plans.</div>
+      ) : <div className="grid min-h-[612px] gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[390px_minmax(0,1fr)]">
         <aside className={`${mobileDetail ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col rounded-2xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm`}>
           <div className="border-b border-[var(--border-light)] p-3"><p className="px-1 text-xs font-semibold text-[var(--text-muted)]">{plans.data?.length || 0} plan{plans.data?.length === 1 ? '' : 's'} in this view</p></div>
           <div className="custom-scrollbar max-h-[calc(100vh-285px)] flex-1 space-y-3 overflow-y-auto p-3">{plans.data?.map((plan) => <PlanCardView key={plan.id} plan={plan} active={effectiveSelected === plan.id} onClick={() => { setSelected(plan.id); setTab('Overview'); setMobileDetail(true); }} />)}{!plans.data?.length && <EmptyState icon={ClipboardCheck} title="No plans in this view" copy="Change the filters or create a new performance plan." />}</div>
@@ -349,7 +363,7 @@ export default function PlanningView() {
             </section>
           </> : <EmptyState icon={Target} title="Select a plan" copy="Choose a plan from the list to inspect its execution status and evidence." />}
         </main>
-      </div>
+      </div>}
 
       {newOpen && <PlanFormModal options={options.data} onClose={() => setNewOpen(false)} onCreated={(id) => { setNewOpen(false); setSelected(id); setMobileDetail(true); }} />}
       {editOpen && current && <EditPlanModal detail={current} owners={options.data.owners} statuses={options.data.statuses} onClose={() => setEditOpen(false)} />}

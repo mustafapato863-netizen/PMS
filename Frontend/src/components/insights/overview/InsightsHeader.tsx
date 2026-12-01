@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Calendar, Layers, Lock } from 'lucide-react';
 import CustomDropdown from '../../common/CustomDropdown';
-import ResponsiveFilters from '../../common/ResponsiveFilters';
+import FilterDock from '../../common/FilterDock';
 
 export interface FilterOption {
   value: string;
@@ -20,6 +20,7 @@ function LabeledFilter({
   primary = false,
   menuMinWidth,
   locked = false,
+  docked = false,
 }: {
   label: string;
   ariaLabel: string;
@@ -33,11 +34,12 @@ function LabeledFilter({
   menuMinWidth?: number;
   /** Fixed by the viewer's role (Manager): shows a lock + "Scoped" and cannot be changed. */
   locked?: boolean;
+  docked?: boolean;
 }) {
   const dropdownOptions = [...(allLabel ? [{ value: '', label: allLabel }] : []), ...options];
   return (
-    <div className={`flex min-w-0 flex-col items-start gap-[4px] ${widthClass}`}>
-      <div className="flex items-center gap-[6px]" aria-hidden="true">
+    <div className={docked ? 'min-w-0' : `flex min-w-0 flex-col items-start gap-[4px] ${widthClass}`}>
+      {!docked && <div className="flex items-center gap-[6px]" aria-hidden="true">
         <span className={`text-xs font-semibold leading-normal ${primary ? 'text-[var(--insights-accent-text)]' : 'text-[var(--text-muted)]'}`}>{label}</span>
         {primary && <span className="rounded-full bg-[var(--insights-accent-tag)] px-[6px] py-px text-xs font-semibold leading-normal text-[var(--insights-accent-text)]">Primary</span>}
         {locked && (
@@ -46,7 +48,7 @@ function LabeledFilter({
             Scoped
           </span>
         )}
-      </div>
+      </div>}
       {locked ? (
         <div
           role="group"
@@ -71,9 +73,9 @@ function LabeledFilter({
         onChange={(next) => onChange(String(next))}
         icon={icon}
         menuMinWidth={menuMinWidth}
-        className="w-full"
+        className={docked ? 'filter-dock__field' : 'w-full'}
         chevronClassName={`size-[16px]! ${primary ? 'text-[var(--insights-accent-text)]!' : ''}`}
-        buttonClassName={[
+        buttonClassName={docked ? (value ? 'is-filter-active' : undefined) : [
           'h-[34px] w-full rounded-[8px]! py-0! pl-[12px]! pr-[10px]! gap-[8px]! text-[13px]! font-medium! shadow-none!',
           'bg-[var(--bg-surface)]! text-[var(--insights-heading)]!',
           primary
@@ -158,7 +160,7 @@ export default function InsightsHeader({
   locked?: { region?: boolean; branch?: boolean; function?: boolean; team?: boolean };
   /** Replaces the Functions dropdown (Function Viewer's function switcher). */
   functionSlot?: ReactNode;
-  /** Additional page-specific filters displayed in the same floating panel. */
+  /** Additional page-specific filters displayed in the same filter panel. */
   additionalFilters?: ReactNode;
   additionalActiveCount?: number;
   /** Clear optional filters without changing the selected reporting period. */
@@ -193,20 +195,32 @@ export default function InsightsHeader({
         <p className="text-[14px] font-normal text-[var(--text-secondary)]">{subtitle}</p>
         {intro}
       </div>
-      <ResponsiveFilters activeCount={activeCount} clearableCount={clearableCount} onClear={onClearFilters} label={groupLabel}>
+      <FilterDock
+        activeCount={activeCount}
+        clearableCount={clearableCount}
+        onClear={onClearFilters}
+        label={groupLabel}
+        primary={
+          <>
+            {!periodControl && (
+              <LabeledFilter
+                docked
+                label="Date"
+                ariaLabel={periodAriaLabel}
+                value={period}
+                options={periodOptions}
+                onChange={onPeriodChange}
+                widthClass="w-[140px]"
+                icon={<Calendar className="size-[16px] text-[var(--text-secondary)]" strokeWidth={1.5} />}
+              />
+            )}
+            {!locked?.region && <LabeledFilter docked label="Regions" ariaLabel="Region" value={region} options={regionOptions} allLabel="All regions" onChange={onRegionChange} widthClass="w-[136px]" />}
+          </>
+        }
+      >
         <div className="responsive-filter-content responsive-filter-content--insights" role="group" aria-label={groupLabel}>
-          {periodControl ?? (
-            <LabeledFilter
-              label="Date"
-              ariaLabel={periodAriaLabel}
-              value={period}
-              options={periodOptions}
-              onChange={onPeriodChange}
-              widthClass="w-[140px]"
-              icon={<Calendar className="size-[16px] text-[var(--text-secondary)]" strokeWidth={1.5} />}
-            />
-          )}
-          <LabeledFilter label="Regions" ariaLabel="Region" value={region} options={regionOptions} allLabel="All regions" onChange={onRegionChange} widthClass="w-[136px]" locked={locked?.region} />
+          {periodControl}
+          {locked?.region && <LabeledFilter label="Regions" ariaLabel="Region" value={region} options={regionOptions} allLabel="All regions" onChange={onRegionChange} widthClass="w-[136px]" locked />}
           {onBranchChange && <LabeledFilter label="Branches" ariaLabel="Branch" value={branch ?? ''} options={branchOptions} allLabel="All Branches" onChange={onBranchChange} widthClass="w-[156px]" locked={locked?.branch} />}
           {functionSlot ? <div className="responsive-filter-function-switcher">{functionSlot}</div> : <LabeledFilter
             locked={locked?.function}
@@ -225,7 +239,7 @@ export default function InsightsHeader({
           <LabeledFilter label="Levels" ariaLabel="Performance level" value={level} options={levelOptions} allLabel="All levels" onChange={onLevelChange} widthClass="w-[132px]" />
         </div>
         {additionalFilters}
-      </ResponsiveFilters>
+      </FilterDock>
     </header>
   );
 }
