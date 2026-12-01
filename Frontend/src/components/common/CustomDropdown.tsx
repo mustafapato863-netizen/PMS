@@ -14,6 +14,7 @@ interface CustomDropdownProps<T extends string | number = string> {
   options: Array<DropdownOption<T> | string | number>;
   onChange: (value: T) => void;
   placeholder?: string;
+  displayLabel?: string;
   icon?: React.ReactNode;
   className?: string;
   buttonClassName?: string;
@@ -41,6 +42,7 @@ export function CustomDropdown<T extends string | number = string>({
   options,
   onChange,
   placeholder,
+  displayLabel,
   icon,
   className = '',
   buttonClassName = '',
@@ -57,7 +59,7 @@ export function CustomDropdown<T extends string | number = string>({
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const triggerId = useId();
   const menuId = `${triggerId}-menu`;
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 180, maxHeight: 240 });
+  const [menuPosition, setMenuPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 180, maxHeight: 240 });
   const [activeIndex, setActiveIndex] = useState(0);
 
   const parsedOptions: Array<DropdownOption<T>> = options.map((opt) =>
@@ -100,16 +102,16 @@ export function CustomDropdown<T extends string | number = string>({
     const availableBelow = window.innerHeight - rect.bottom - viewportPadding;
     const availableAbove = rect.top - viewportPadding;
     const openAbove = availableBelow < 180 && availableAbove > availableBelow;
-    const maxHeight = Math.max(140, Math.min(240, openAbove ? availableAbove : availableBelow));
-    const top = openAbove
-      ? Math.max(viewportPadding, rect.top - maxHeight - 8)
-      : Math.min(window.innerHeight - maxHeight - viewportPadding, rect.bottom + 8);
+    const maxHeight = Math.max(0, Math.min(240, (openAbove ? availableAbove : availableBelow) - 8));
+    const verticalPosition = openAbove
+      ? { bottom: window.innerHeight - rect.top + 8 }
+      : { top: Math.min(window.innerHeight - maxHeight - viewportPadding, rect.bottom + 8) };
     const left = Math.min(
       Math.max(viewportPadding, rect.right - menuWidth),
       window.innerWidth - menuWidth - viewportPadding,
     );
 
-    setMenuPosition({ top, left, width: menuWidth, maxHeight });
+    setMenuPosition({ ...verticalPosition, left, width: menuWidth, maxHeight });
   }, [menuMinWidth]);
 
   /* Keep the portalled menu attached to its trigger while the page scrolls. */
@@ -204,6 +206,7 @@ export function CustomDropdown<T extends string | number = string>({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
+        aria-description={ariaLabel ? selectedOption.label : undefined}
         ref={buttonRef}
         disabled={disabled}
         onClick={() => !disabled && (isOpen ? closeMenu(false) : openMenu())}
@@ -215,7 +218,7 @@ export function CustomDropdown<T extends string | number = string>({
         {ariaLabel && <span className="sr-only">{ariaLabel}</span>}
         <div className="flex items-center gap-2 min-w-0 truncate">
           {icon && <span className="text-[var(--text-muted)] shrink-0">{icon}</span>}
-          <span className="truncate" aria-hidden="true">{selectedOption.label}</span>
+          <span className="truncate" aria-hidden="true">{displayLabel ?? selectedOption.label}</span>
         </div>
         <ChevronDown
           size={13}
@@ -243,6 +246,7 @@ export function CustomDropdown<T extends string | number = string>({
               transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
               style={{
                 top: menuPosition.top,
+                bottom: menuPosition.bottom,
                 left: menuPosition.left,
                 width: menuPosition.width,
                 maxHeight: menuPosition.maxHeight,

@@ -24,6 +24,7 @@ import NoDataEmptyState from '../components/common/NoDataEmptyState';
 import Breadcrumb from '../components/common/Breadcrumb';
 import KpiCard from '../components/common/KpiCard';
 import TeamHeader from '../components/team/TeamHeader';
+import TeamFilterDock from '../components/team/TeamFilterDock';
 import TeamKpiSection from '../components/team/TeamKpiSection';
 import PreApprovalsWorkflowSummary from '../components/team/PreApprovalsWorkflowSummary';
 import CallCenterChannelSummary from '../components/team/CallCenterChannelSummary';
@@ -401,6 +402,7 @@ const TeamDashboardView = ({ teamIdOverride }: TeamDashboardViewProps = {}) => {
   const { data: outboundTeamConfig } = useTeamConfig(isCallCenterParent ? 'Outbound' : '');
   const region = sharedCountry ?? (assigned.regionLocked
     ? parseTeamCountry(assigned.region) ?? 'All'
+    : teamId === 'all' ? parseTeamCountry(searchParams.get('region')) ?? 'All'
     : regionSelection?.teamName === teamName
     ? regionSelection.value
     : isPreApprovalsParent ? 'UAE' : isCallCenterParent ? 'EGY' : teamName ? (teamConfig?.region ?? 'All') : 'All');
@@ -2080,8 +2082,58 @@ const TeamDashboardView = ({ teamIdOverride }: TeamDashboardViewProps = {}) => {
     workflowConfigTeam,
   ]);
 
+  const allTeamsMonthOptions = availableTeamPeriods.length > 0
+    ? [...availableTeamPeriods].reverse().flatMap(({ month: label, year }) => {
+      const number = MONTH_NUMBER[label];
+      return number ? [{ value: `${year}-${String(number).padStart(2, '0')}`, label: `${label} ${year}` }] : [];
+    })
+    : [...dashboardMonths].reverse().map((value) => ({ value, label: value }));
+  if (monthSelector !== 'All' && !allTeamsMonthOptions.some(({ value }) => value === monthSelector)) {
+    const selected = parseReportingSelector(monthSelector);
+    const label = selected.kind === 'exact' ? `${selected.month} ${selected.year}` : monthSelector;
+    allTeamsMonthOptions.unshift({ value: monthSelector, label });
+  }
+
+  const updateAllTeamsFilters = (update: (params: URLSearchParams) => void) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      update(next);
+      return next;
+    });
+    setPage(1);
+  };
+  const allTeamsFilterDock = teamId === 'all' && !isTeamAccessRestricted && (
+    <TeamFilterDock
+      month={monthSelector}
+      months={allTeamsMonthOptions}
+      region={region}
+      branch={location}
+      onMonthChange={(value) => updateAllTeamsFilters((params) => {
+        for (const key of ['month', 'period', 'year']) params.delete(key);
+        if (value !== 'All') params.set(parseReportingSelector(value).kind === 'exact' ? 'period' : 'month', value);
+      })}
+      onRegionChange={(value) => updateAllTeamsFilters((params) => {
+        if (value === 'All') params.delete('region');
+        else params.set('region', value);
+      })}
+      onBranchChange={(value) => updateAllTeamsFilters((params) => {
+        params.delete('location');
+        if (value === 'all') params.delete('branch');
+        else params.set('branch', value);
+      })}
+      onClear={() => updateAllTeamsFilters((params) => {
+        for (const key of ['month', 'period', 'year', 'region', 'branch', 'location']) params.delete(key);
+      })}
+    />
+  );
+
   if (loading) {
-    return <OperationalViewSkeleton />;
+    return allTeamsFilterDock ? (
+      <div className="app-page-shell rf-page rf-page--team-dashboard text-slate-800">
+        {allTeamsFilterDock}
+        <OperationalViewSkeleton />
+      </div>
+    ) : <OperationalViewSkeleton />;
   }
 
   // Export Excel
@@ -2182,8 +2234,10 @@ const TeamDashboardView = ({ teamIdOverride }: TeamDashboardViewProps = {}) => {
       : '';
     return (
       <div className="app-page-shell rf-page rf-page--team-dashboard text-slate-800">
+        {allTeamsFilterDock}
         <TeamHeader
           displayName={displayName}
+          showFilters={teamId !== 'all'}
           month={month}
           lockedBranch={assigned.branchLocked ? assigned.branchLabel : undefined}
           lockedRegion={lockedRegionLabel}
@@ -2331,6 +2385,7 @@ const TeamDashboardView = ({ teamIdOverride }: TeamDashboardViewProps = {}) => {
 
   return (
     <div className="app-page-shell rf-page rf-page--team-dashboard text-slate-800">
+      {allTeamsFilterDock}
       {/* Header */}
       {showBscFallbackMessage && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
@@ -2339,6 +2394,7 @@ const TeamDashboardView = ({ teamIdOverride }: TeamDashboardViewProps = {}) => {
       )}
       <TeamHeader
         displayName={displayName}
+        showFilters={teamId !== 'all'}
         month={month}
         lockedBranch={assigned.branchLocked ? assigned.branchLabel : undefined}
         lockedRegion={lockedRegionLabel}

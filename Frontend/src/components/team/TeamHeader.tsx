@@ -44,6 +44,7 @@ interface TeamHeaderProps {
   disabledPerformanceLevel?: boolean;
   lockedBranch?: string;
   lockedRegion?: string;
+  showFilters?: boolean;
   breadcrumbs: BreadcrumbItem[];
 }
 
@@ -83,6 +84,7 @@ const TeamHeader = ({
   disabledPerformanceLevel,
   lockedBranch,
   lockedRegion,
+  showFilters = true,
   breadcrumbs,
 }: TeamHeaderProps) => {
   const [branchesOpen, setBranchesOpen] = useState(false);
@@ -147,8 +149,13 @@ const TeamHeader = ({
           </h2>
           <Breadcrumb items={breadcrumbs} />
         </div>
+        {!showFilters && disabledPerformanceLevel && (
+          <span className="self-center whitespace-nowrap text-xs text-[var(--text-secondary)]">
+            {performanceLevel === 'All' ? 'Employee' : performanceLevel}
+          </span>
+        )}
       </div>
-      <ResponsiveFilters activeCount={activeFilterCount}>
+      {showFilters && <ResponsiveFilters activeCount={activeFilterCount}>
         <PerformanceLevelFilter value={performanceLevel} onChange={setPerformanceLevel} disabled={disabledPerformanceLevel} />
 
         {showPreApprovalsWorkflowFilter && setPreApprovalsWorkflow && (
@@ -269,7 +276,7 @@ const TeamHeader = ({
           size="md"
         />
 
-      </ResponsiveFilters>
+      </ResponsiveFilters>}
     </div>
   );
 };

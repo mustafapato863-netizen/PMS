@@ -24,6 +24,8 @@ interface ResponsiveFiltersProps {
   dockPlacement?: ResponsiveFiltersDockPlacement;
   /** Disables opening the filter panel (e.g., when docked inside a collapsed bar). */
   disabled?: boolean;
+  /** Visible text for compact dock buttons whose icon needs a label. */
+  triggerLabel?: string;
 }
 
 interface FloatingPosition {
@@ -111,6 +113,7 @@ const ResponsiveFilters = ({
   variant = 'floating',
   dockPlacement = 'auto',
   disabled = false,
+  triggerLabel,
 }: ResponsiveFiltersProps) => {
   const isDocked = variant === 'docked';
   const [isOpen, setIsOpen] = useState(false);
@@ -418,6 +421,7 @@ const ResponsiveFilters = ({
         }}
       >
         <Filter size={20} aria-hidden="true" />
+        {triggerLabel && <span aria-hidden="true">{triggerLabel}</span>}
         {safeActiveCount > 0 && (
           <span className="responsive-filter-count" aria-hidden="true">{safeActiveCount}</span>
         )}
