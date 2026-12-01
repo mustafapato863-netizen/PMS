@@ -1253,6 +1253,7 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
   });
 
   it('steps from the control bar and saves agenda and notes for the region and month', () => {
+    monthlyTestState.role = 'Admin';
     const { unmount } = render(
       <MemoryRouter initialEntries={['/monthly-presentation']}>
         <MonthlyPreview />
@@ -1359,7 +1360,8 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
     expect(screen.getByTestId('presentation-notes-paper-blue')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('opens data compliance from the presentation menu and flips back after an edit', () => {
+  it.each(['Admin', 'Performance Team'])('lets %s open and edit Data Compliance', (role) => {
+    monthlyTestState.role = role;
     render(
       <MemoryRouter initialEntries={['/monthly-presentation']}>
         <MonthlyPreview />
@@ -1393,6 +1395,48 @@ describe('MonthlyPresentationView — Overview, Call Center Deep Dive & Team Dee
     expect(within(uaeChart).queryByText('Call Center')).not.toBeInTheDocument();
     expect(within(uaeChart).queryByText('19/20')).not.toBeInTheDocument();
     expect(localStorage.getItem('pms-monthly-pad:EGY:2026-09:compliance')).toContain('"rcm"');
+  });
+
+  it.each([
+    'General Manager', 'Manager', 'Executive', 'Viewer', 'Regional Manager',
+    'Branch Director', 'Function Director', 'Function Viewer', 'Employee', 'Agent',
+  ])('keeps Data Compliance out of the dock for %s', (role) => {
+    monthlyTestState.role = role;
+    monthlyTestState.currentUser!.accessible_functions = ['Marketing'];
+    monthlyTestState.currentUser!.accessible_branches = ['dubai'];
+    render(
+      <MemoryRouter initialEntries={['/monthly-presentation']}>
+        <MonthlyPreview />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId('presentation-control-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('presentation-agenda')).toBeInTheDocument();
+    expect(screen.getByTestId('presentation-notes')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Data Compliance' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Data Compliance' })).not.toBeInTheDocument();
+  });
+
+  it('closes Data Compliance if the authorized role changes while it is open', () => {
+    monthlyTestState.role = 'Admin';
+    const view = () => (
+      <MemoryRouter initialEntries={['/monthly-presentation']}>
+        <MonthlyPreview />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view());
+    fireEvent.click(screen.getByRole('button', { name: 'Data Compliance' }));
+    expect(screen.getByRole('dialog', { name: 'Data Compliance' })).toBeInTheDocument();
+
+    monthlyTestState.role = 'General Manager';
+    rerender(view());
+    expect(screen.queryByRole('button', { name: 'Data Compliance' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Data Compliance' })).not.toBeInTheDocument();
+
+    monthlyTestState.role = 'Performance Team';
+    rerender(view());
+    expect(screen.getByRole('button', { name: 'Data Compliance' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: 'Data Compliance' })).not.toBeInTheDocument();
   });
 
   it('unifies Egypt Re-Submission aliases, switches between Egypt and UAE on the shared route, and supports legacy URLs', () => {
