@@ -564,7 +564,15 @@ Insights,
   box-shadow: var(--pms-glass-card-shadow);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-}.monthly-report-glass [data-testid="roles-dragging"],
+}
+
+@layer components {
+  section[id^="presentation-section-"][data-section-label="KPIs"] {
+    @apply p-[5px] rounded-[10px];
+  }
+}
+
+.monthly-report-glass [data-testid="roles-dragging"],
 .monthly-report-glass [data-testid="roles-carrying"] {
   background: var(--pms-glass-well-bg);
   border-color: var(--pms-glass-well-border);
