@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import ResponsiveFilters from '../../../components/common/ResponsiveFilters';
 import { Dock, DockIcon, DockItem, DockLabel } from '../../../components/ui/dock';
+import { useUserRole } from '../../../context/RoleContext';
+import { isAdminRole, isPerformanceTeamRole } from '../../../lib/access';
 import { periodFromKey } from '../model';
 import type { FunctionOverviewItem, ScoreDriverItem } from '../monthlyOverviewData';
 import { DataComplianceCard } from './DataComplianceCard';
@@ -787,6 +789,8 @@ export function PresentationControlBar({
   onSelectFunctionSlug?: (slug: string) => void;
   onSelectSubItem?: (functionSlug: string, sub: AgendaTimelineSubItem) => void;
 }) {
+  const { role } = useUserRole();
+  const canAccessDataCompliance = isAdminRole(role) || isPerformanceTeamRole(role);
   const {
     agenda,
     notes,
@@ -805,6 +809,10 @@ export function PresentationControlBar({
   const [compactDock, setCompactDock] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= 480,
   );
+
+  if (complianceOpen && !canAccessDataCompliance) {
+    setComplianceOpen(false);
+  }
 
   useEffect(() => {
     const onResize = () => setCompactDock(window.innerWidth <= 480);
@@ -833,7 +841,7 @@ export function PresentationControlBar({
       window.clearTimeout(settle);
       window.removeEventListener('resize', measure);
     };
-  }, [menuCollapsed, compactDock]);
+  }, [canAccessDataCompliance, menuCollapsed, compactDock]);
 
   const resolvedRegions = availableRegions && availableRegions.length > 0
     ? availableRegions
@@ -1104,7 +1112,7 @@ export function PresentationControlBar({
         </DraggablePad>
       )}
 
-      {complianceOpen && (
+      {canAccessDataCompliance && complianceOpen && (
         <DraggablePad
           title="Data Compliance"
           subtitle={
@@ -1331,23 +1339,25 @@ export function PresentationControlBar({
               </button>
             </DockItem>
           </CollapseSlot>
-          <CollapseSlot index={5} collapsed={menuCollapsed}>
-            <DockItem isActive={complianceOpen}>
-              <DockLabel>Data Compliance</DockLabel>
-              <button
-                type="button"
-                data-testid="presentation-compliance"
-                aria-label="Data Compliance"
-                aria-expanded={complianceOpen}
-                onClick={() => setComplianceOpen((open) => !open)}
-                className={complianceOpen ? dockButtonOn : dockButton}
-              >
-                <DockIcon className="[&_svg]:h-full [&_svg]:w-full">
-                  <ClipboardCheck aria-hidden="true" />
-                </DockIcon>
-              </button>
-            </DockItem>
-          </CollapseSlot>
+          {canAccessDataCompliance && (
+            <CollapseSlot index={5} collapsed={menuCollapsed}>
+              <DockItem isActive={complianceOpen}>
+                <DockLabel>Data Compliance</DockLabel>
+                <button
+                  type="button"
+                  data-testid="presentation-compliance"
+                  aria-label="Data Compliance"
+                  aria-expanded={complianceOpen}
+                  onClick={() => setComplianceOpen((open) => !open)}
+                  className={complianceOpen ? dockButtonOn : dockButton}
+                >
+                  <DockIcon className="[&_svg]:h-full [&_svg]:w-full">
+                    <ClipboardCheck aria-hidden="true" />
+                  </DockIcon>
+                </button>
+              </DockItem>
+            </CollapseSlot>
+          )}
         </Dock>
       </div>
     </>,
